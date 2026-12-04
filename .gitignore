@@ -1,0 +1,20 @@
+# secrets
+.env
+
+# generated fixtures (deterministic: python fixtures/make_fixtures.py)
+fixtures/**/*.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
