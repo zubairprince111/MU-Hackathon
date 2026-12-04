@@ -34,6 +34,21 @@ def test_api_replay_queued_then_worker_runs_it(fixtures_dir):
     assert ind.status_code == 200 and ind.json()["evaluation"]["objective"] == 0.99
 
 
+def test_evidence_links_open_the_specific_records(replay):
+    from fastapi.testclient import TestClient
+
+    from api.main import create_app
+    r = replay("A")
+    client = TestClient(create_app(r.c))
+    ev = r.incident["evidence"]
+    for kind, expected in (("metric", "MetricSeries"), ("log", "LogLine"), ("span", "TraceSpan")):
+        resp = client.get(f"/incidents/{r.iid}/evidence/{ev[kind][0]}")
+        assert resp.status_code == 200 and resp.json()["type"] == expected
+    commit = r.incident["cause"]["change_event"]
+    assert client.get(f"/incidents/{r.iid}/evidence/{commit}").json()["type"] == "ConfigRevision"
+    assert client.get(f"/incidents/{r.iid}/evidence/NOPE-1").status_code == 404
+
+
 def test_every_cited_evidence_id_exists(replay):
     for s in "ABCDEFGH":
         r = replay(s)

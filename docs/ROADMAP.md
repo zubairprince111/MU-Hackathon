@@ -77,8 +77,11 @@ Exit evidence:
 - [x] Event-store replay rebuilds the incident projection identically. (tests/replay/test_projection_rebuild.py)
 - [ ] Stop the worker → API stays ready, incident list readable, work queued.
       Stop Postgres → readiness red, remediation refused.
-      T: proven in-process (tests/unit/test_health_signals.py, FastAPI TestClient + MemoryStore).
-      D: NOT yet proven on docker-compose (Docker Desktop not installed on the dev laptop).
+      T: proven in-process (tests/unit/test_health_signals.py, MemoryStore) AND on a real
+         PostgreSQL 16 (tests/integration/test_postgres_store.py: worker down -> ready, queue
+         depth 1, drained on return; unreachable Postgres -> ready 503, READ_ONLY_MODE).
+      D: NOT yet proven on docker-compose: Docker Desktop is installed but needs WSL 2, whose
+         install requires an administrator.
 
 ### Phase 1: One vertical workflow, scenario A corrected (H3 – H8)
 Depends on: Phase 0.
@@ -109,10 +112,13 @@ Rafi: put Gemini key in `.env`; run A on the laptop; check every stage on screen
 
 Exit evidence:
 - [ ] `test_A` green on corrected fixtures (and a regenerated seed, if the inventory confirms it works).
+      T: R1 + R2 parts green on corrected A and on seed 7 (tests/scenarios). R3/R4 parts xfail.
 - [ ] UI shows the full chain for A including the stated burn assumption.
 - [ ] Objective changed in config → the measured SLI stays the same (same requests,
       same exclusions), while the permitted budget, remaining budget, burn rate
       and tier/alert decisions recompute from stored data.
+      T ✓ (scenario A + GET /incidents/{id}/indicator?objective=0.99, re-reads config/slo.yaml
+      on every call). D ☐ needs the UI.
 - [ ] LLM switched off by config → same incident completes on rules, labelled degraded.
 
 ### Phase 2: Scenarios B–H + R4–R6 depth (H8 – H11)

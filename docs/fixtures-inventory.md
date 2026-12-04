@@ -45,7 +45,7 @@ uv run --python 3.12 --no-project python fixtures/make_fixtures.py --verbose   #
 | `scenario` | id, title, requirements, decisions |
 | `window` | start/end (ISO 8601, +06:00), `rate_rps` 100, `duration_s` 300 |
 | `notes` | the two compact-format conventions (derived `id`, `timestamp` as offset) |
-| `topology` | `services` (id, owner, on_edge_path), `routes` (route config), `dependencies`, `canary_routes`, `control_plane` (live object fields), `mesh_mode`, `controllers` (GitOps apps, self_heal, sync interval) |
+| `topology` | `services` (id, owner, on_edge_path), `routes` (route config), `dependencies`, `canary_routes`, `control_plane` (live object fields, plus `host` / `workload` / `workload_selector` targets, see assumptions A10), `mesh_mode`, `controllers` (GitOps apps, self_heal, sync interval) |
 | `request_observations` | `columns` once + `rows` as arrays. Baseline columns: `timestamp, route, service, outcome, attempt_number, is_canary, mesh_rejected, latency_ms`. Advanced files add `status_code, response_flags, merchant_id, request_id, trace_id` |
 | `metric_series` | `{id, name, labels, window_start, window_end, value}` |
 | `log_lines` | `{id, timestamp, service, level, message, trace_id}` |

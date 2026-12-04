@@ -8,6 +8,8 @@ Errors use the body {"error", "message", "detail"} (Section 12).
 """
 from __future__ import annotations
 
+import dataclasses
+import json
 import os
 import socket
 from typing import Any
@@ -127,6 +129,22 @@ def create_app(container: Container | None = None) -> FastAPI:
                           created_at=c.clock.now())
         return JSONResponse(status_code=202, content={"status": "queued", "scenario": scenario, "reading": reading,
                                                       "key": key})
+
+    @app.get("/incidents/{incident_id}/evidence/{record_id}")
+    def evidence(incident_id: str, record_id: str):
+        """Opens the specific metric series, log line, trace span or change cited by an incident."""
+        view = c.service.get_incident(incident_id)
+        src = view.get("source") or {}
+        if src.get("kind") != "fixture":
+            raise UnknownIdentifier("evidence source for incident", incident_id)
+        sources = c.sources(src["scenario"], src.get("reading"))
+        rec = sources.metrics.get(record_id) or next(
+            (r for r in sources.changes.revisions() if record_id in (r.id, r.commit_sha)), None)
+        if rec is None:
+            raise UnknownIdentifier("evidence record", record_id)
+        body = dataclasses.asdict(rec)
+        return {"incident_id": incident_id, "record_id": record_id, "type": type(rec).__name__,
+                "source": src, "record": json.loads(json.dumps(body, default=str))}
 
     @app.get("/incidents/{incident_id}/indicator")
     def indicator(incident_id: str, objective: float | None = None, window_days: int | None = None):

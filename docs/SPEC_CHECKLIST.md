@@ -77,48 +77,48 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 
 ## 4. R1 — Honest SLI
 
-- [ ] Show current SLI, error budget remaining, burn rate with BOTH window names.
-- [ ] Three exclusions: canary route, mesh local rate limiter, retries of an already-failed request.
-- [ ] Per exclusion: rule, requests removed, SLI recomputed without that rule.
-- [ ] Each rule explains itself, e.g. "removed 4,242 requests: rollout = canary".
-- [ ] Canary identified as the source of excluded traffic.
-- [ ] Single-window rate shown beside the multi-window rate.
-- [ ] Ladder: T1 1h/5m 14.4x, T2 6h/30m 6x, T3 1d/2h 3x, T4 3d/6h 1x. Thresholds shown on screen.
-- [ ] Any of the four tiers firing → visible, recorded decision (not silence).
-- [ ] Objective, budget window, ladder, exclusions in config. Change 99.9 → 99 → the measured
+- [ ] Show current SLI, error budget remaining, burn rate with BOTH window names. [T ✓ test_sli, scenario A · D ☐ UI]
+- [ ] Three exclusions: canary route, mesh local rate limiter, retries of an already-failed request. [T ✓ · D ☐]
+- [ ] Per exclusion: rule, requests removed, SLI recomputed without that rule. [T ✓ · D ☐]
+- [ ] Each rule explains itself, e.g. "removed 4,242 requests: rollout = canary". [T ✓ · D ☐]
+- [ ] Canary identified as the source of excluded traffic. [T ✓ scenario B · D ☐]
+- [ ] Single-window rate shown beside the multi-window rate. [T ✓ · D ☐]
+- [ ] Ladder: T1 1h/5m 14.4x, T2 6h/30m 6x, T3 1d/2h 3x, T4 3d/6h 1x. Thresholds shown on screen. [T ✓ config + every tier decision · D ☐ on screen]
+- [ ] Any of the four tiers firing → visible, recorded decision (not silence). [T ✓ every tier decision stored in indicator_computed · D ☐]
+- [ ] Objective, budget window, ladder, exclusions in config. Change 99.9 → 99 → the measured [T ✓ recompute from stored counts; GET /incidents/{id}/indicator · D ☐]
       SLI stays UNCHANGED (same requests, same exclusions); permitted budget, remaining budget,
       burn rate and tier/alert decisions recompute from stored data, no code change, no re-ingest.
-- [ ] Do NOT use a dashboard number as the SLI; read raw series.
-- [ ] Retry that fails after original failed = same single user-visible failure.
-- [ ] SLI computable from BOTH request rows AND metric_series (a platform reading only one is "not finished").
-- [ ] Also report canary health and shed rate separately (errata #9).
-- [ ] Budget math stated: 30 d × 100 rps ≈ 259,200,000 requests → budget ≈ 259,200 failures.
+- [ ] Do NOT use a dashboard number as the SLI; read raw series. [T ✓ raw rows + raw series · D n/a]
+- [ ] Retry that fails after original failed = same single user-visible failure. [T ✓ test_sli, scenario D · D ☐]
+- [ ] SLI computable from BOTH request rows AND metric_series (a platform reading only one is "not finished"). [T ✓ paths_agree on A-H · D ☐]
+- [ ] Also report canary health and shed rate separately (errata #9). [T ✓ scenarios B, C · D ☐]
+- [ ] Budget math stated: 30 d × 100 rps ≈ 259,200,000 requests → budget ≈ 259,200 failures. [T ✓ test_budget_math, scenario A · D ☐]
       4,260 failures = 1.64% of budget in 5 min. 22 min at 14.2% ≈ 7% of budget.
-- [ ] State the long-window assumption (clean prior 55 min → 1h burn 11.8x < 14.4x).
+- [ ] State the long-window assumption (clean prior 55 min → 1h burn 11.8x < 14.4x). [T ✓ in every tier decision + A3 · D ☐ on screen]
 
 ## 5. R2 — Attribution
 
-- [ ] Names object, field, old value, new value, change event (commit).
-- [ ] Evidence links open the specific metric series, log line and trace span.
-- [ ] At least one ruled-out alternative listed.
-- [ ] Separates "upstream overflowing its pool" from "upstream is down", naming the distinguishing metric.
-- [ ] Distinguishes: pool overflow (UO), ejection (UH), deadline (504 UT), genuine upstream error,
+- [ ] Names object, field, old value, new value, change event (commit). [T ✓ scenario A · D ☐]
+- [ ] Evidence links open the specific metric series, log line and trace span. [T ✓ GET /incidents/{id}/evidence/{record} · D ☐ UI links]
+- [ ] At least one ruled-out alternative listed. [T ✓ · D ☐]
+- [ ] Separates "upstream overflowing its pool" from "upstream is down", naming the distinguishing metric. [T ✓ scenario A · D ☐]
+- [ ] Distinguishes: pool overflow (UO), ejection (UH), deadline (504 UT), genuine upstream error, [T partial: UO, UH, RL, upstream-returned error, canary on A-H; UT/URX/UC classified but untested until I-R · D ☐]
       upstream shedding, retry exhaustion (URX), connection termination (UC), rate limit (429 RL).
-- [ ] upstream_cx_overflow fires first and queues; upstream_rq_pending_overflow counts the 503s (errata #2).
-- [ ] upstream_cx_pool_overflow is a different breaker, a downstream symptom, not the cause.
-- [ ] Declines when evidence insufficient, names the missing evidence, requests review.
-- [ ] Says "correlated with" (not "caused by") when evidence only shows correlation.
+- [ ] upstream_cx_overflow fires first and queues; upstream_rq_pending_overflow counts the 503s (errata #2). [T ✓ scenario A (contributing vs direct) · D ☐]
+- [ ] upstream_cx_pool_overflow is a different breaker, a downstream symptom, not the cause. [T ☐ implemented, no fixture exercises it yet · D ☐]
+- [ ] Declines when evidence insufficient, names the missing evidence, requests review. [T ✓ scenarios D, E, H · D ☐]
+- [ ] Says "correlated with" (not "caused by") when evidence only shows correlation. [T ✓ scenario F · D ☐]
 - [ ] Never names a service when evidence points to a config object in another team's service.
-- [ ] Commit message "hotfix" is a HINT, not a fact. Weigh it vs timing and author's emergency
+- [ ] Commit message "hotfix" is a HINT, not a fact. Weigh it vs timing and author's emergency [T ✓ scenario A · D ☐]
       declaration and state which reading was taken (CFG-014: is_emergency = false).
-- [ ] CLIENT span belongs to payments-api. A missing ledger-service SERVER span SUPPORTS "request
+- [ ] CLIENT span belongs to payments-api. A missing ledger-service SERVER span SUPPORTS "request [T ✓ scenario A missing_span_analysis · D ☐]
       never reached ledger" but does not prove it: record sampling and broken trace propagation as
       alternative explanations and check them (errata #8).
 - [ ] Istio default access log is TEXT with RESPONSE_FLAGS; x-envoy-ratelimited is not a span tag;
       ~1% trace sampling and trimmed cluster stats → handle "evidence unavailable".
 - [ ] Pool limit is a client-side breaker per caller pod: scaling 6→12 should reduce errors unless
       the limit sits at a shared ambient waypoint (errata #7). Explain this if asked.
-- [ ] Record commit, merge and sync times separately (errata #10).
+- [ ] Record commit, merge and sync times separately (errata #10). [T ✓ cause.times · D ☐]
 
 ## 6. R3 — Blast radius and severity
 
@@ -218,21 +218,21 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 
 ## 14. Scenarios A–H (use corrected fixtures for Part II)
 
-- [ ] A (corrected): edge SLI + exclusions, two-window burn with stated assumption, cause
+- [ ] A (corrected): edge SLI + exclusions, two-window burn with stated assumption, cause [T ✓ R1+R2 parts; R3/R4 xfail · D ☐]
       DestinationRule/ledger-service with BOTH changes from the same commit (maxConnections 200→20 and
       http1MaxPendingRequests lowered), mechanism: UO 503s counted by upstream_rq_pending_overflow,
       upstream_cx_overflow as the earlier queueing signal.
-- [ ] B: canary fails 100%; user SLI essentially unchanged; spike attributed to canary route; no page.
+- [ ] B: canary fails 100%; user SLI essentially unchanged; spike attributed to canary route; no page. [T ✓ · D ☐]
       Corrected: 4,242 canary + 18 of 25,758 stable → 0.07%, 0.7x burn.
-- [ ] C: 30% shed by limiter (9,000 requests); excluded and counted; user error rate separate.
-- [ ] D: upstream_rq_retry + upstream_rq_total shown; corrected 3,600/32,400 = 11.1%,
+- [ ] C: 30% shed by limiter (9,000 requests); excluded and counted; user error rate separate. [T ✓ · D ☐]
+- [ ] D: upstream_rq_retry + upstream_rq_total shown; corrected 3,600/32,400 = 11.1%, [T ✓ · D ☐]
       3 attempts per failed request, load amplification ≈ 1.08x; budget on user-visible rate.
-- [ ] E: one CrashLoopBackOff pod of six; SEV-2; pod named; no budget burn.
-- [ ] F: human edited same object 22 min ago, emergency-pattern commit; rollback proposed not
+- [ ] E: one CrashLoopBackOff pod of six; SEV-2; pod named; no budget burn. [T partial: pod named, no burn; SEV-2 xfail (R3) · D ☐]
+- [ ] F: human edited same object 22 min ago, emergency-pattern commit; rollback proposed not [T partial: principal, emergency reading; hold xfail (R4) · D ☐]
       executed; audit shows principal, change age, refusal reason.
-- [ ] G: self-heal on the path; detect conflict, refuse, escalate, show evidence of two controllers.
+- [ ] G: self-heal on the path; detect conflict, refuse, escalate, show evidence of two controllers. [T partial: attribution + revert evidence; refusal xfail (R4) · D ☐]
       Git holds the bad value → flap ~0.7% ↔ 14%.
-- [ ] H: prior revision also broken, service fully down; no infinite retry; escalation with full
+- [ ] H: prior revision also broken, service fully down; no infinite retry; escalation with full [T partial: no infinite retry, platform readable, decline; escalation xfail (R6) · D ☐]
       evidence bundle; platform still readable.
 - [ ] Additional: exclusions configurable + auditable; budget persists over restart; every cause
       links ≥1 metric + ≥1 span; no-evidence change shown as unknown; rephrased fault changes the
