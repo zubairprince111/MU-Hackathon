@@ -179,7 +179,8 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 - [ ] Closure records recovery + budget consumed.
 - [ ] Never reset timestamps or delete the previous resolution entry.
 - [ ] 13 event types with event type, timestamp, actor/role, record ID, note or before/after.
-- [ ] Data survives refresh AND restart (including budget consumption).
+- [ ] Data survives refresh AND restart (including budget consumption). [D ✓ Docker: incidents, status,
+      severity, plan and 4,260 consumed failures intact after restarting api1 + api2 on Postgres · T ☐]
 
 ## 11. API behaviour (Section 11, 12)
 
@@ -288,6 +289,9 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
       reflect dependency state; worker separate; idempotency keys + outbox in shared store.
       Kill one instance mid-incident → LB stops routing within health-check interval, UI works,
       replayed action applied once.
+      [D partial, Docker: api1 + api2 behind nginx, both serve; api1 stopped → 10/10 reads served by api2;
+      worker stopped → API still ready, /health/worker says "worker down, work queued", queued work runs
+      when the worker returns. Not yet: replayed action applied once (needs R5 execution).]
 
 ## 16. Scenarios I–R (fixtures/advanced, ground truth withheld, other seeds possible)
 
