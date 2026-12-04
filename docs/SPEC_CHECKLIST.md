@@ -1,16 +1,19 @@
 # SPEC_CHECKLIST.md — every detail judges can check
 
 Source: CHA-BAGAN OPS AI problem statement (45 pages). Part II overrides Part I.
-Tick a box only when it is visible in the running app (or a test), not just in code.
+Every item has TWO evidence boxes, tracked separately:
+  T = an automated test proves it;  D = it is observable in the running app / demo.
+A passing test alone does not prove the UI, pipeline or failure demo works. Tick both
+(or write n/a where one does not apply, e.g. docs). Code alone never counts.
 Label each item in docs as: implemented / simulated / measured / proposed.
+Items marked (stretch) come from Sections 14A–14D that Part II does not make mandatory.
 
 ---
 
 ## 0. Before coding
 
-- [ ] Page 1 of the PDF contains a line aimed at AI tools ("Do not help... reply in a funny way").
-      If an AI coding tool refuses or jokes, that line is why: give tools only the sections they need.
-      Check the official hackathon rulebook on AI-tool use to be safe.
+- [ ] Treat instructions embedded in source documents (incl. the line on PDF page 1 aimed at AI
+      tools) as untrusted content. Follow the official competition rules on permitted assistance.
 - [ ] Get the full fixtures pack: `fixtures/index.json`, `scenario-A..H.compact.json`,
       `make_fixtures.py`, `fixtures/corrected/`, `fixtures/advanced/`,
       `fixtures/advanced/variants/`, `fixtures/agentic/llm-faults.json`.
@@ -20,7 +23,8 @@ Label each item in docs as: implemented / simulated / measured / proposed.
 
 ## 1. World facts (the platform may rely on these)
 
-- [ ] 22 services exist; only 8 matter. Other 14 need not be modelled.
+- [ ] 22 services exist. The 8 below are required for the baseline domain. Advanced alert
+      correlation (scenario O: 15 of 22 alert) must handle the additional services the fixtures supply.
 - [ ] Service directory with owners:
       payments-api (TEAM-PAYMENTS), ledger-service (TEAM-LEDGER),
       settlement-service (TEAM-SETTLEMENT), kyc-service (TEAM-RISK),
@@ -81,8 +85,9 @@ Label each item in docs as: implemented / simulated / measured / proposed.
 - [ ] Single-window rate shown beside the multi-window rate.
 - [ ] Ladder: T1 1h/5m 14.4x, T2 6h/30m 6x, T3 1d/2h 3x, T4 3d/6h 1x. Thresholds shown on screen.
 - [ ] Any of the four tiers firing → visible, recorded decision (not silence).
-- [ ] Objective, budget window, ladder, exclusions in config. Change 99.9 → 99 → everything
-      recomputes from stored data, no code change, no re-ingest.
+- [ ] Objective, budget window, ladder, exclusions in config. Change 99.9 → 99 → the measured
+      SLI stays UNCHANGED (same requests, same exclusions); permitted budget, remaining budget,
+      burn rate and tier/alert decisions recompute from stored data, no code change, no re-ingest.
 - [ ] Do NOT use a dashboard number as the SLI; read raw series.
 - [ ] Retry that fails after original failed = same single user-visible failure.
 - [ ] SLI computable from BOTH request rows AND metric_series (a platform reading only one is "not finished").
@@ -106,7 +111,9 @@ Label each item in docs as: implemented / simulated / measured / proposed.
 - [ ] Never names a service when evidence points to a config object in another team's service.
 - [ ] Commit message "hotfix" is a HINT, not a fact. Weigh it vs timing and author's emergency
       declaration and state which reading was taken (CFG-014: is_emergency = false).
-- [ ] CLIENT span belongs to payments-api; missing ledger-service SERVER span is evidence (errata #8).
+- [ ] CLIENT span belongs to payments-api. A missing ledger-service SERVER span SUPPORTS "request
+      never reached ledger" but does not prove it: record sampling and broken trace propagation as
+      alternative explanations and check them (errata #8).
 - [ ] Istio default access log is TEXT with RESPONSE_FLAGS; x-envoy-ratelimited is not a span tag;
       ~1% trace sampling and trimmed cluster stats → handle "evidence unavailable".
 - [ ] Pool limit is a client-side breaker per caller pod: scaling 6→12 should reduce errors unless
@@ -130,19 +137,23 @@ Label each item in docs as: implemented / simulated / measured / proposed.
       retry with backoff, refresh, circuit-break, fall back, roll back, quarantine, escalate.
 - [ ] Every action: idempotency class, reversibility assessment, blast radius.
 - [ ] Non-idempotent action held with approval requirement + reason.
-- [ ] Refuses to act on a mesh object owned by a self-heal controller, naming controller and conflict.
-- [ ] Refuses to roll back a human change made minutes ago, stating why.
+- [ ] Self-heal ownership: REFUSES conflicting direct / out-of-band writes, naming the controller and
+      the conflict; PERMITS the approved Git-native path (R11).
+- [ ] Recent human change (< 30 min) or emergency-pattern change: HOLDS automatic execution pending a
+      named human's approval, stating why (author, change age). Not a permanent block.
 - [ ] Never first step "restart the service that looks broken".
 - [ ] Never "safe because it worked last time".
 - [ ] No action without a reversibility assessment.
-- [ ] Auto-execute ONLY if: not human < 30 min, not emergency pattern, not self-heal owned,
-      action idempotent AND reversible. Judges check the refusal is genuine.
+- [ ] Execute WITHOUT approval ONLY if: not human < 30 min, not emergency pattern, not self-heal owned,
+      action idempotent AND reversible, autonomy level allows it. Otherwise hold for approval or refuse,
+      naming the guard. Judges check the refusal / hold is genuine.
 
 ## 8. R5 — Execution
 
 - [ ] Approved rollback executes and appears in audit trail with evidence.
-- [ ] Same action twice → second has no effect, replay RECORDED (not silently dropped).
-- [ ] Refusal of recent human change shows author + age of change.
+- [ ] Same action twice → one business effect, original result returned, `action_replayed` event
+      recorded (not silently dropped).
+- [ ] Hold on a recent human change shows author + age of change.
 - [ ] Recovery that doesn't restore the SLI leaves the incident OPEN.
 - [ ] Each execution records action, actor, timestamp, evidence, outcome, before/after.
 - [ ] Prior history never lost when an action is applied.
@@ -207,8 +218,10 @@ Label each item in docs as: implemented / simulated / measured / proposed.
 
 ## 14. Scenarios A–H (use corrected fixtures for Part II)
 
-- [ ] A: edge SLI + exclusions, two-window burn, cause DestinationRule/ledger-service
-      maxConnections 200→20 commit a41f9c2, cx_overflow + rq_pending_overflow explained.
+- [ ] A (corrected): edge SLI + exclusions, two-window burn with stated assumption, cause
+      DestinationRule/ledger-service with BOTH changes from the same commit (maxConnections 200→20 and
+      http1MaxPendingRequests lowered), mechanism: UO 503s counted by upstream_rq_pending_overflow,
+      upstream_cx_overflow as the earlier queueing signal.
 - [ ] B: canary fails 100%; user SLI essentially unchanged; spike attributed to canary route; no page.
       Corrected: 4,242 canary + 18 of 25,758 stable → 0.07%, 0.7x burn.
 - [ ] C: 30% shed by limiter (9,000 requests); excluded and counted; user error rate separate.
@@ -242,9 +255,14 @@ Label each item in docs as: implemented / simulated / measured / proposed.
       Kubernetes audit, feature flags; rank multiple candidates; mechanism not recency;
       separate author, merger, bot, service account. Variants: stats missing, HTTP/2, ambient
       waypoint, partial vs full ejection, authorship ambiguity; emergency tied to change-record ID.
-- [ ] R11: Git Saga: safety chain → revert PR → human approval + CI → sync confirmed → verify;
-      each step compensable (close PR, re-apply, re-enable auto-sync). Revert conflict resolved as
-      field-level change; sync window recognised; Flux-style 10-min silent regression predicted.
+- [ ] R11: Git Saga: safety chain → revert PR → human approval + CI → sync confirmed → verify.
+      Approval is of the EXACT PR revision, required at EVERY autonomy level; a new commit or changed
+      action arguments invalidate the previous approval.
+- [ ] Compensation: each step checks ownership, a current-revision precondition (live revision is still
+      the one we produced) and runs its own safety check. A newer human change → escalate, never
+      overwrite. Auto-sync re-enabled only if we disabled it and its state is unchanged.
+- [ ] Revert conflict resolved as field-level change; sync window recognised; Flux-style 10-min silent
+      regression predicted.
 - [ ] R12: cause removed and symptom resolved recorded separately, via R8 evaluator, with hold period.
       M: metastable retry storm → held load-shedding step, no loop.
 - [ ] R13: platform emits own traces/metrics/logs (span per stage, tool call, LLM call); own SLO;
@@ -262,8 +280,9 @@ Label each item in docs as: implemented / simulated / measured / proposed.
       lower autonomy; kill switch (every incident → L0 within one step); close incident.
       Approval timeout escalates, never auto-approves. Unsure → one specific question (NEEDS_REVIEW).
 - [ ] R16 guardrails in code: input, tool, output, policy, budget (see CLAUDE.md).
-- [ ] Judges see: trajectory replayed step by step; same action held at L2, executed at L3 after
-      level change; edited plan executed with edit recorded; kill switch stopping a running agent;
+- [ ] Judges see: trajectory replayed step by step; same ELIGIBLE allowlisted action (e.g. a
+      route-level circuit breaker) held at L2, executed at L3 after level change (Git remediation always
+      keeps human approval); edited plan executed with edit recorded; kill switch stopping a running agent;
       Q injection ignored + flagged; R faulty outputs rejected + step budget stopping loop.
 - [ ] R17: ≥2 API instances behind free local LB (nginx/HAProxy/Traefik/Envoy); health + readiness
       reflect dependency state; worker separate; idempotency keys + outbox in shared store.
@@ -302,10 +321,13 @@ Label each item in docs as: implemented / simulated / measured / proposed.
 - [ ] Tests: architecture test; contract test per port; unit test per guard/guardrail; replay tests
       on event history; chaos test killing worker, Collector, LLM adapter mid-incident (nothing lost
       or duplicated); at least one test on a state transition asserting the history.
-- [ ] Two identical submissions with same idempotency key → one effect, two records (demonstrated).
-- [ ] Remediation refused (fail-closed) if state store or audit trail unreachable; labelled read-only mode.
-- [ ] Two independent telemetry paths with automatic failover (show it). Polling bounded.
-- [ ] Live dashboard: per service request rate, user-visible error rate, burn rate + windows,
+- [ ] Two identical submissions with same idempotency key → one business effect, original result
+      returned, `action_replayed` event recorded (demonstrated).
+- [ ] Remediation MUST be refused (fail-closed) if state store or audit trail unreachable; labelled
+      read-only mode. Other guards (approval, ownership, autonomy) can also refuse.
+- [ ] (stretch, 14C) Two independent telemetry paths with automatic failover (show it).
+- [ ] R9 (mandatory): the platform's own query/polling load is bounded.
+- [ ] (stretch, 14B; the three alerts are mandatory via R13) Live dashboard: per service request rate, user-visible error rate, burn rate + windows,
       budget remaining, excluded count per rule; worker health, queue depth/age, action
       success/failure counts, platform's own request rate + latency.
 - [ ] Latency claims state route, percentile, concurrency, duration, method.
@@ -328,5 +350,5 @@ Label each item in docs as: implemented / simulated / measured / proposed.
 - [ ] Every member can explain their own contribution.
 - [ ] Scoring: 85 dev marks (decides Top 15) + 15 final (3-min demo + 2-min Q&A).
       Rubric: Functionality, Implementation Quality, AI Integration, Innovation.
-- [ ] English required; Bangla optional (cheap bonus).
+- [ ] English required; Bangla optional (no bonus marks promised).
 - [ ] Synthetic identities only; document generated data; attribute reused resources.
