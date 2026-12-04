@@ -18,7 +18,9 @@ from fastapi.responses import JSONResponse
 
 from adapters.store.memory import StoreUnavailable
 from adapters.wiring import Container, build
-from core.errors import DomainError
+from core.application import recompute
+from core.application.analysis import TOPIC_ANALYSE
+from core.errors import DomainError, UnknownIdentifier, ValidationFailed
 
 STATUS = {
     "VALIDATION_FAILED": 422, "NOT_FOUND": 404, "PERMISSION_DENIED": 403, "APPROVAL_REQUIRED": 409,
@@ -98,6 +100,49 @@ def create_app(container: Container | None = None) -> FastAPI:
     @app.get("/incidents")
     def incidents():
         return {"incidents": c.service.list_incidents()}
+
+    @app.get("/scenarios")
+    def scenarios():
+        from adapters.telemetry.fixture.adapter import FixtureCatalog
+        cat = FixtureCatalog(c.settings.fixtures_dir, c.settings.fixtures_reading)
+        return {"reading": c.settings.fixtures_reading, "label": "simulated", "scenarios": cat.entries()}
+
+    @app.post("/analyses")
+    def analyses(body: dict = Body(...)):
+        """Replay a scenario through the pipeline. Queued for the worker by default
+        (the API stays responsive while the worker is down); mode=inline runs it now."""
+        scenario = str(body.get("scenario", "")).strip()
+        if not scenario:
+            raise ValidationFailed("scenario", "is required")
+        reading = body.get("reading") or c.settings.fixtures_reading
+        try:
+            c.sources(scenario, reading)  # identifier resolution: unknown scenarios are refused, never substituted
+        except KeyError:
+            raise UnknownIdentifier("scenario", scenario) from None
+        if body.get("mode") == "inline":
+            return c.analysis.analyse(c.sources(scenario, reading))
+        key = str(body.get("idempotency_key") or f"analysis:{scenario}:{reading}:{c.clock.now().isoformat()}")
+        with c.store.transaction() as tx:
+            tx.outbox.add(TOPIC_ANALYSE, {"scenario": scenario, "reading": reading, "key": key},
+                          created_at=c.clock.now())
+        return JSONResponse(status_code=202, content={"status": "queued", "scenario": scenario, "reading": reading,
+                                                      "key": key})
+
+    @app.get("/incidents/{incident_id}/indicator")
+    def indicator(incident_id: str, objective: float | None = None, window_days: int | None = None):
+        """Budget, burn and tier decisions recomputed from the STORED counts under the current
+        config/slo.yaml (or ?objective=0.99): the measured SLI does not change."""
+        view = c.service.get_incident(incident_id)
+        if not view.get("indicator"):
+            raise UnknownIdentifier("indicator for incident", incident_id)
+        slo = c.current_slo()
+        spec = slo.for_service(view["service"])
+        if spec is None:
+            raise UnknownIdentifier("SLO for service", view["service"])
+        if objective is not None and not 0 < objective < 1:
+            raise ValidationFailed("objective", "must be between 0 and 1, e.g. 0.999")
+        return {"incident_id": incident_id, "stored": view["indicator"]["config"],
+                **recompute(view["indicator"], slo, spec, objective=objective, window_days=window_days)}
 
     @app.get("/incidents/{incident_id}")
     def incident(incident_id: str):

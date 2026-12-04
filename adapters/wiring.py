@@ -12,7 +12,8 @@ from adapters.reasoning.fault.adapter import FaultReasoning
 from adapters.reasoning.rules.adapter import RulesReasoning
 from adapters.remediation.simulated_cluster.adapter import SimulatedCluster
 from adapters.store.memory import MemoryStore
-from core.application import IncidentService
+from adapters.telemetry.fixture.adapter import FixtureCatalog
+from core.application import AnalysisService, IncidentService, Sources
 from core.config import AgentBudgets, Policy, SloConfig
 from core.ports import Clock, Reasoning
 
@@ -29,6 +30,24 @@ class Container:
     remediation: SimulatedCluster
     notifier: LogNotifier
     service: IncidentService
+    analysis: AnalysisService
+
+    def current_slo(self) -> SloConfig:
+        """config/slo.yaml as it is NOW: editing the objective needs no restart or re-ingest."""
+        try:
+            return load_slo()
+        except Exception:  # noqa: BLE001 - a broken edit must not take the API down
+            return self.slo
+
+    def sources(self, scenario: str, reading: str | None = None) -> Sources:
+        """Telemetry for a replay, chosen by config (settings.telemetry). Unknown scenarios raise KeyError."""
+        if self.settings.telemetry != "fixture":
+            raise NotImplementedError(f"telemetry adapter '{self.settings.telemetry}' arrives in Phase 5")
+        catalog = FixtureCatalog(self.settings.fixtures_dir, self.settings.fixtures_reading)
+        reading = reading or self.settings.fixtures_reading
+        adapter = catalog.telemetry(scenario, reading)
+        return Sources.single(adapter, {"kind": "fixture", "scenario": scenario, "reading": reading,
+                                        "file": str(catalog.path_for(scenario, reading).name), "label": "simulated"})
 
 
 def build_store(settings: PlatformSettings):
@@ -57,6 +76,9 @@ def build(settings: PlatformSettings | None = None, store: Any = None) -> Contai
     store = store if store is not None else build_store(settings)
     clock = SystemClock()
     policy = load_policy()
-    return Container(settings=settings, store=store, clock=clock, policy=policy, slo=load_slo(),
-                     agent=load_agent(), reasoning=build_reasoning(settings), remediation=SimulatedCluster(),
-                     notifier=LogNotifier(), service=IncidentService(store, clock, policy))
+    service = IncidentService(store, clock, policy)
+    c = Container(settings=settings, store=store, clock=clock, policy=policy, slo=load_slo(),
+                  agent=load_agent(), reasoning=build_reasoning(settings), remediation=SimulatedCluster(),
+                  notifier=LogNotifier(), service=service, analysis=None)  # type: ignore[arg-type]
+    c.analysis = AnalysisService(service, c.current_slo, policy)
+    return c

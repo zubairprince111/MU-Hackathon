@@ -11,6 +11,7 @@ from collections.abc import Callable
 from typing import Any
 
 from adapters.wiring import Container, build
+from core.application.analysis import TOPIC_ANALYSE
 from core.application.service import TOPIC_EXECUTE
 from core.ports import OutboxMessage
 
@@ -22,7 +23,23 @@ def handlers(c: Container) -> dict[str, Callable[[dict[str, Any]], Any]]:
     return {
         TOPIC_EXECUTE: lambda p: c.service.complete_action(p["incident_id"], p["action_id"], p["idempotency_key"],
                                                            c.remediation),
+        TOPIC_ANALYSE: lambda p: run_analysis(c, p),
     }
+
+
+def run_analysis(c: Container, p: dict[str, Any]) -> dict[str, Any]:
+    """At-least-once delivery: a key that already has a result is not analysed again."""
+    key = p["key"]
+    with c.store.transaction() as tx:
+        done = tx.idempotency.get(key)
+    if done is not None:
+        return done.outcome
+    result = c.analysis.analyse(c.sources(p["scenario"], p.get("reading")))
+    outcome = {"incident_id": result.get("incident_id"), "ended_at": result.get("ended_at"),
+               "reason": result.get("reason")}
+    with c.store.transaction() as tx:
+        tx.idempotency.save(key, key, outcome, recorded_at=c.clock.now())
+    return outcome
 
 
 def dispatch_once(c: Container, limit: int = 10) -> int:

@@ -28,6 +28,7 @@ testpaths = ["tests"]
 addopts = "-q"
 markers = [
     "integration: needs the docker-compose stack (Postgres)",
+    "slow: regenerates the fixture pack with another seed (~1 min)",
 ]
 
 [tool.ruff]

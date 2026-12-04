@@ -152,6 +152,8 @@ class ControlPlaneObject:
     owner: str
     fields: dict[str, str]
     labels: dict[str, str] = field(default_factory=dict)
+    host: str = ""  # upstream host the object configures (DestinationRule, VirtualService, Service)
+    workload: str = ""  # workload the object applies to (Deployment, Rollout, EnvoyFilter selector)
 
     @property
     def ref(self) -> str:

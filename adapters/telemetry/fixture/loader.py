@@ -43,7 +43,8 @@ SEMCONV = {  # old name -> current name
     "net.peer.name": "server.address",
     "http.target": "url.path",
 }
-LABEL_KEYS = {"app": "app.kubernetes.io/name", "k8s-app": "app.kubernetes.io/name"}
+APP_LABEL = "app.kubernetes.io/name"
+LABEL_KEYS = {"app": APP_LABEL, "k8s-app": APP_LABEL}
 
 
 class FixtureFormatError(ValueError):
@@ -180,7 +181,9 @@ class FixtureFile:
             canary_routes=tuple(dict(c) for c in t.get("canary_routes", [])),
             control_plane=tuple(ControlPlaneObject(o["kind"], o["name"], o.get("repository", ""), o.get("path", ""),
                                                    o.get("owner", ""), {k: str(v) for k, v in o.get("fields", {}).items()},
-                                                   normalise_labels(o.get("labels", {})))
+                                                   normalise_labels(o.get("labels", {})), str(o.get("host", "")),
+                                                   str(o.get("workload") or normalise_labels(
+                                                       o.get("workload_selector", {})).get(APP_LABEL, "")))
                                 for o in t.get("control_plane", [])),
             gitops_applications=tuple(GitOpsApplication(a["name"], a["repository"], bool(a.get("auto_sync")),
                                                         bool(a.get("self_heal")), int(a.get("sync_interval_s", 0)),

@@ -37,6 +37,10 @@ class Incident:
     closures: list[dict[str, Any]] = field(default_factory=list)
     escalations: list[dict[str, Any]] = field(default_factory=list)
     reopenings: list[dict[str, Any]] = field(default_factory=list)
+    indicator: dict[str, Any] | None = None
+    attribution: dict[str, Any] | None = None
+    anomalies: list[dict[str, Any]] = field(default_factory=list)
+    source: dict[str, Any] = field(default_factory=dict)
     version: int = 0
     exists: bool = False
 
@@ -85,16 +89,25 @@ class Incident:
                                    data={"from_status": self.status.value, "reason": reason}))
         return events
 
-    def decide_attribution(self, cause: dict[str, Any], evidence: dict[str, list[str]], ruled_out: list[str], *,
-                           actor: str, role: str, note: str = "") -> list[NewEvent]:
-        self._require(Status.ATTRIBUTING, target="cause_attributed")
-        return [NewEvent(E.CAUSE_ATTRIBUTED, actor, role, self.id, note=note or "cause proposed",
-                         data={"cause": dict(cause), "evidence": {k: list(v) for k, v in evidence.items()},
-                               "ruled_out": list(ruled_out)})]
+    def decide_indicator(self, indicator: dict[str, Any], *, actor: str, role: str, note: str) -> list[NewEvent]:
+        """Stores the measured counts (not just the result) so budget, burn and tiers can be
+        recomputed later from this stored data under a different objective."""
+        return [NewEvent(E.INDICATOR_COMPUTED, actor, role, self.id, note=note, data=dict(indicator))]
 
-    def decide_decline(self, reason: str, missing: list[str], *, actor: str, role: str) -> list[NewEvent]:
+    def decide_attribution(self, cause: dict[str, Any], evidence: dict[str, list[str]], ruled_out: list[Any], *,
+                           actor: str, role: str, note: str = "",
+                           details: dict[str, Any] | None = None) -> list[NewEvent]:
+        self._require(Status.ATTRIBUTING, target="cause_attributed")
+        return [NewEvent(E.CAUSE_ATTRIBUTED, actor, role, cause.get("change_event", self.id),
+                         note=note or "cause proposed",
+                         data={"cause": dict(cause), "evidence": {k: list(v) for k, v in evidence.items()},
+                               "ruled_out": list(ruled_out), "details": dict(details or {})})]
+
+    def decide_decline(self, reason: str, missing: list[str], *, actor: str, role: str,
+                       details: dict[str, Any] | None = None) -> list[NewEvent]:
         self._require(Status.ATTRIBUTING, target="cause_declined")
-        return [NewEvent(E.CAUSE_DECLINED, actor, role, self.id, note=reason, data={"missing": list(missing)})]
+        return [NewEvent(E.CAUSE_DECLINED, actor, role, self.id, note=reason,
+                         data={"missing": list(missing), "details": dict(details or {})})]
 
     def decide_severity(self, severity: str, reason: str, *, actor: str, role: str) -> list[NewEvent]:
         return [NewEvent(E.SEVERITY_CHANGED, actor, role, self.id, note=reason,
@@ -173,6 +186,7 @@ class Incident:
         if t == E.INCIDENT_DETECTED:
             inc.exists = True
             inc.summary, inc.service = d.get("summary", ""), d.get("service", "")
+            inc.anomalies, inc.source = list(d.get("anomalies", [])), dict(d.get("source", {}))
             inc.opened_at = event.occurred_at.isoformat()
             inc.status = Status.DETECTED
         elif t == E.STATUS_CHANGED:
@@ -180,10 +194,14 @@ class Incident:
         elif t == E.INCIDENT_ESCALATED:
             inc.escalations.append({"reason": event.note, "from": d.get("from_status"),
                                     "at": event.occurred_at.isoformat(), "actor": event.actor})
+        elif t == E.INDICATOR_COMPUTED:
+            inc.indicator = d
         elif t == E.CAUSE_ATTRIBUTED:
             inc.cause, inc.evidence, inc.ruled_out = d["cause"], d["evidence"], d["ruled_out"]
+            inc.attribution = d.get("details") or None
         elif t == E.CAUSE_DECLINED:
             inc.declined.append({"reason": event.note, "missing": d.get("missing", [])})
+            inc.attribution = d.get("details") or None
         elif t == E.SEVERITY_CHANGED:
             inc.severity, inc.severity_reason = event.after["severity"], event.note
         elif t == E.PLAN_PROPOSED:
