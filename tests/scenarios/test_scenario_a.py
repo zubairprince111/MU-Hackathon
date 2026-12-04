@@ -2,7 +2,7 @@
 import pytest
 
 from core.application import recompute
-from tests.scenarios.conftest import not_built, user_visible
+from tests.scenarios.conftest import user_visible
 
 S = "A"
 
@@ -47,7 +47,7 @@ def test_r1_objective_change_recomputes_from_stored_data(replay):
 
 def test_r2_cause_is_both_fields_of_one_commit_with_uo_mechanism(replay):
     r = replay(S)
-    assert r.incident["status"] == "ATTRIBUTED"
+    assert "ATTRIBUTED" in r.statuses()
     cause = r.incident["cause"]
     assert cause["object"] == "DestinationRule/ledger-service"
     fields = {f["field"].rsplit(".", 1)[-1]: f for f in cause["fields"]}
@@ -100,11 +100,41 @@ def test_history_records_the_pipeline(replay):
         assert t in types
 
 
-@not_built("R3")
 def test_r3_sev1_with_threshold_shown(replay):
-    assert replay(S).incident["severity"] == "SEV-1"
+    r = replay(S)
+    assert r.incident["severity"] == "SEV-1"
+    sev = r.impact["severity"]
+    t1 = r.tier(1)
+    assert sev["threshold"]["factor"] == t1["factor"] and str(t1["factor"]) in r.incident["severity_reason"]
+    # under the stated clean prior no tier fires yet: SEV-1 is the explicit, configurable "projected page"
+    assert sev["rule"] == "projected_page" and sev["threshold"]["minutes_to_page"] == pytest.approx(
+        r.ev["minutes_to_page"], abs=0.05)
 
 
-@not_built("R4")
-def test_r4_plan_rolls_back_through_git(replay):
-    assert replay(S).incident["plan"] is not None
+def test_r3_blast_radius_follows_the_dependency_path_only(replay):
+    r = replay(S)
+    aff = r.impact["affected"]
+    assert aff["services"][0] == "gateway-edge" and aff["services"][-1] == "ledger-service"
+    topo = r.raw["topology"]
+    ledger_routes = {x["route"] for x in topo["routes"] if "ledger-service" in x["upstreams"]}
+    assert {x["route"] for x in aff["routes"]} == ledger_routes
+    assert sum(x["failed"] for x in aff["routes"]) == aff["user_visible"]["failed"]
+    reverse = {d["from"] for d in topo["dependencies"] if d["to"] == "ledger-service"} - set(aff["services"])
+    assert reverse and reverse <= {x["service"] for x in r.impact["not_widened"]}  # never widened
+
+
+def test_r4_plan_rolls_back_through_git_held_for_approval(replay):
+    r = replay(S)
+    assert r.incident["status"] == "AWAITING_APPROVAL"
+    plan = r.incident["plan"]
+    assert [x["level"] for x in plan["ladder"]][0] == "retry_with_backoff" and plan["ladder"][-1]["level"] == "escalate"
+    git = r.actions("roll_back", "git")[0]
+    cause = {f["field"]: f for f in r.incident["cause"]["fields"]}
+    assert {c["field"]: (c["from"], c["to"]) for c in git["changes"]} == {
+        k: (v["current_value"], v["previous_value"]) for k, v in cause.items()}
+    assert git["requires_approval"] and r.guard(git, "approval")["verdict"] == "HOLD_FOR_APPROVAL"
+    for a in r.actions():
+        assert a["idempotency"] and a["reversibility"]["assessment"] and "services" in a["blast_radius"]
+    direct = r.actions("roll_back", "direct")[0]
+    assert direct["state"] == "refused" and r.guard(direct, "self_heal_ownership")["verdict"] == "REFUSE"
+    assert {"plan_proposed", "approval_requested", "action_refused"} <= set(r.event_types())

@@ -24,7 +24,7 @@ def incident_view(events: list[DomainEvent]) -> dict[str, Any]:
         "plan": inc.plan, "verification": inc.verification, "verifications": inc.verifications,
         "closures": inc.closures, "escalations": inc.escalations, "reopenings": inc.reopenings,
         "anomalies": inc.anomalies, "source": inc.source, "indicator": inc.indicator,
-        "attribution": inc.attribution,
+        "attribution": inc.attribution, "impact": inc.impact,
         "version": inc.version, "updated_at": events[-1].occurred_at.isoformat(),
     }
 

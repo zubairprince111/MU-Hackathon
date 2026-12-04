@@ -33,3 +33,12 @@ detection:
   canary_error_rate: 0.05     # canary traffic failing above this -> incident (confined to the canary)
   shed_rate: 0.05             # share of edge requests shed by the limiter above this -> incident
   pod_not_ready: true         # a pod in CrashLoopBackOff / fewer ready replicas than desired -> incident
+
+# R3 severity (Section 3 table; docs/assumptions.md A12). Tiers 1-2 page, tiers 3-4
+# ticket (errata #11). With a 5-minute fixture and a clean prior, a page can be
+# certain but not yet due: if the short window is already over the factor and the
+# long window crosses it within one more short window at the observed rate, the
+# platform calls it SEV-1 and says "projected" with the minutes to page.
+severity:
+  page_tiers: [1, 2]
+  sev1_on_projected_page: true

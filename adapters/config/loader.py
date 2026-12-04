@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from core.config import AgentBudgets, BurnTier, DetectionConfig, Policy, SloConfig, SloSpec
+from core.config import AgentBudgets, BurnTier, DetectionConfig, Policy, SeverityConfig, SloConfig, SloSpec
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = Path(os.environ.get("CBO_CONFIG_DIR", ROOT / "config"))
@@ -32,7 +32,10 @@ def load_slo(config_dir: Path = CONFIG_DIR, overrides: dict[str, Any] | None = N
                           for t in raw["burn_ladder"]),
         long_window_prior_error_rate=float(prior.get("error_rate", 0.0)),
         long_window_prior_assumption=str(prior.get("assumption", "clean")),
-        detection=DetectionConfig(**{k: v for k, v in (raw.get("detection") or {}).items()}))
+        detection=DetectionConfig(**{k: v for k, v in (raw.get("detection") or {}).items()}),
+        severity=SeverityConfig(
+            page_tiers=tuple(int(t) for t in (raw.get("severity") or {}).get("page_tiers", (1, 2))),
+            sev1_on_projected_page=bool((raw.get("severity") or {}).get("sev1_on_projected_page", True))))
 
 
 def load_policy(config_dir: Path = CONFIG_DIR) -> Policy:
@@ -44,7 +47,9 @@ def load_policy(config_dir: Path = CONFIG_DIR) -> Policy:
         default_autonomy=raw["autonomy"]["default_level"],
         approval_timeout_minutes=int(raw["autonomy"]["approval_timeout_minutes"]),
         roles=dict(raw["roles"]),
-        permissions={k: tuple(v) for k, v in raw["permissions"].items()})
+        permissions={k: tuple(v) for k, v in raw["permissions"].items()},
+        l3_allowlist=tuple((raw.get("autonomy") or {}).get("l3_allowlist", [])),
+        contention_signals=tuple((raw.get("safety") or {}).get("contention_signals", [])))
 
 
 def load_agent(config_dir: Path = CONFIG_DIR) -> AgentBudgets:

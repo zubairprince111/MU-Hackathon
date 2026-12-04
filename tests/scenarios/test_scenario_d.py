@@ -1,7 +1,7 @@
 """Scenario D (corrected): retries amplified it (checklist 14-D, 4, 6)."""
 import pytest
 
-from tests.scenarios.conftest import not_built, user_visible
+from tests.scenarios.conftest import user_visible
 
 S = "D"
 
@@ -48,6 +48,22 @@ def test_r2_upstream_error_cause_beyond_unconfirmed_retry_change_is_an_amplifier
     assert "cause_declined" in r.event_types()
 
 
-@not_built("R3")
 def test_r3_internal_vs_user_rate_side_by_side(replay):
-    assert replay(S).incident["severity"] != "UNSET"
+    r = replay(S)
+    s = r.impact["internal_vs_user"]
+    rows = r.raw["_rows"]
+    total, failed = user_visible(rows)
+    attempts_failed = sum(1 for x in rows if x["outcome"] != "success")
+    assert s["internal_error_rate"] == pytest.approx(attempts_failed / len(rows), abs=1e-6)  # 11.1 %
+    assert s["user_visible_error_rate"] == pytest.approx(failed / total)  # 4 %
+    assert s["error_rate_ratio"] == pytest.approx(s["internal_error_rate"] / s["user_visible_error_rate"])
+    assert s["load_amplification"] == pytest.approx(1.08, abs=0.005)
+    assert s["attempts_per_failed_request"] == pytest.approx(3.0)
+    assert {c["name"] for c in s["counters"]} >= {"upstream_rq_retry", "upstream_rq_total"}
+    assert s["budget_charged"]["failures"] == failed  # charged once, on the user-visible rate
+
+
+def test_r3_severity_from_impact_not_from_failed_attempts(replay):
+    r = replay(S)
+    assert r.incident["severity"] == "SEV-2"  # confined to the ledger dependency, below the page threshold
+    assert "ledger-service" in r.impact["scope"]["failing_services"]

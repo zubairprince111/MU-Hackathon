@@ -41,6 +41,7 @@ class Incident:
     attribution: dict[str, Any] | None = None
     anomalies: list[dict[str, Any]] = field(default_factory=list)
     source: dict[str, Any] = field(default_factory=dict)
+    impact: dict[str, Any] | None = None
     version: int = 0
     exists: bool = False
 
@@ -109,16 +110,25 @@ class Incident:
         return [NewEvent(E.CAUSE_DECLINED, actor, role, self.id, note=reason,
                          data={"missing": list(missing), "details": dict(details or {})})]
 
-    def decide_severity(self, severity: str, reason: str, *, actor: str, role: str) -> list[NewEvent]:
+    def decide_severity(self, severity: str, reason: str, *, actor: str, role: str,
+                        details: dict[str, Any] | None = None) -> list[NewEvent]:
         return [NewEvent(E.SEVERITY_CHANGED, actor, role, self.id, note=reason,
-                         before={"severity": self.severity}, after={"severity": severity})]
+                         before={"severity": self.severity}, after={"severity": severity},
+                         data={"impact": dict(details or {})})]
 
-    def decide_plan(self, plan_id: str, actions: list[dict[str, Any]], *, actor: str, role: str) -> list[NewEvent]:
+    def decide_plan(self, plan_id: str, actions: list[dict[str, Any]], *, actor: str, role: str,
+                    details: dict[str, Any] | None = None, request_approvals: bool = True) -> list[NewEvent]:
         self._require(Status.PLANNING, target="plan_proposed")
         events = [NewEvent(E.PLAN_PROPOSED, actor, role, plan_id, note=f"{len(actions)} action(s)",
-                           data={"plan_id": plan_id, "actions": [dict(a) for a in actions]})]
+                           data={"plan_id": plan_id, "actions": [dict(a) for a in actions],
+                                 "details": dict(details or {})})]
         for a in actions:
-            if a.get("requires_approval"):
+            if a.get("final") == "REFUSE":
+                events.append(NewEvent(E.ACTION_REFUSED, actor, role, a["action_id"],
+                                       note=a.get("refusal_reason") or "refused by the safety chain",
+                                       data={"plan_id": plan_id, "action_id": a["action_id"],
+                                             "guards": [g for g in a.get("guards", []) if g["verdict"] == "REFUSE"]}))
+            elif a.get("requires_approval") and request_approvals:
                 events.append(NewEvent(E.APPROVAL_REQUESTED, actor, role, a["action_id"],
                                        note=a.get("approval_reason", "action requires human approval"),
                                        data={"plan_id": plan_id, "action_id": a["action_id"]}))
@@ -204,9 +214,12 @@ class Incident:
             inc.attribution = d.get("details") or None
         elif t == E.SEVERITY_CHANGED:
             inc.severity, inc.severity_reason = event.after["severity"], event.note
+            if d.get("impact"):
+                inc.impact = d["impact"]
         elif t == E.PLAN_PROPOSED:
-            inc.plan = {"plan_id": d["plan_id"],
-                        "actions": {a["action_id"]: {**a, "state": "proposed"} for a in d["actions"]}}
+            inc.plan = {"plan_id": d["plan_id"], **(d.get("details") or {}),
+                        "actions": {a["action_id"]: {**a, "state": "refused" if a.get("final") == "REFUSE"
+                                                     else "proposed"} for a in d["actions"]}}
         elif t in (E.ACTION_APPROVED, E.ACTION_REJECTED, E.ACTION_QUEUED, E.ACTION_EXECUTED):
             act = inc.plan["actions"][d["action_id"]]
             act["state"] = {E.ACTION_APPROVED: "approved", E.ACTION_REJECTED: "rejected",

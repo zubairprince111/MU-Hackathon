@@ -1,6 +1,4 @@
 """Scenario E (corrected): one pod crashed (checklist 14-E, 6)."""
-from tests.scenarios.conftest import not_built
-
 S = "E"
 
 
@@ -20,6 +18,9 @@ def test_pod_named_service_not_named_as_cause(replay):
     assert any("failing for users" in x["alternative"] for x in r.att["ruled_out"])
 
 
-@not_built("R3")
-def test_r3_sev2(replay):
-    assert replay(S).incident["severity"] == "SEV-2"
+def test_r3_sev2_pod_named_blast_radius_one_replica(replay):
+    r = replay(S)
+    pod = r.att["scope"]["pod"]
+    assert r.incident["severity"] == "SEV-2" and pod in r.incident["severity_reason"]
+    assert r.impact["scope"]["kind"] == "pod" and r.impact["affected"]["services"] == []
+    assert not any(t["fires"] for t in r.ev["tiers"])  # a SEV-2 that does not page

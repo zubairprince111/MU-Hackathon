@@ -177,3 +177,16 @@ class Topology:
 
     def object(self, ref: str) -> ControlPlaneObject | None:
         return next((o for o in self.control_plane if o.ref == ref), None)
+
+    def service_for_host(self, host: str) -> str:
+        """Host -> service id via the control-plane objects that name it; the DNS form
+        <service>.<namespace>.svc... is accepted only on an EXACT service-id match."""
+        for o in self.control_plane:
+            if o.host == host and (o.workload or o.labels.get("app.kubernetes.io/name")):
+                return o.workload or o.labels["app.kubernetes.io/name"]
+        first = host.split(".")[0]
+        return first if self.service(first) else ""
+
+    def application_for(self, obj: ControlPlaneObject) -> GitOpsApplication | None:
+        """The GitOps application that syncs this object's repository (None = not GitOps-owned)."""
+        return next((a for a in self.gitops_applications if a.repository == obj.repository), None)

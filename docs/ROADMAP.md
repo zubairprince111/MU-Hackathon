@@ -112,7 +112,8 @@ Rafi: put Gemini key in `.env`; run A on the laptop; check every stage on screen
 
 Exit evidence:
 - [ ] `test_A` green on corrected fixtures (and a regenerated seed, if the inventory confirms it works).
-      T: R1 + R2 parts green on corrected A and on seed 7 (tests/scenarios). R3/R4 parts xfail.
+      T: R1–R4 green on corrected A and on seed 7 (tests/scenarios): SEV-1 (projected page, A12),
+      Git rollback held for approval, direct write refused. R5 execution of the plan is next.
 - [ ] UI shows the full chain for A including the stated burn assumption.
 - [ ] Objective changed in config → the measured SLI stays the same (same requests,
       same exclusions), while the permitted budget, remaining budget, burn rate
@@ -134,6 +135,8 @@ Teammates: start the scenario test log.
 
 Exit evidence:
 - [ ] Scenario tests A–H green; each verified in the UI by Rafi.
+      T: A–G green through Decide (R1–R4; F held naming principal + 22 min, G escalated on
+      two-controller contention). H's escalation after a failed remediation is xfail until R5/R6.
 
 ### Phase 3: Bounded agent + guardrails, R15 + R16 + Q + R (H11 – H13.5)
 Depends on: Phase 2.

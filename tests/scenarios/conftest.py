@@ -91,6 +91,23 @@ class Replay:
     def event_types(self) -> list[str]:
         return [e["event_type"] for e in self.history]
 
+    def statuses(self) -> list[str]:
+        """Every status the incident passed through, in order (history, not just the current one)."""
+        return ["DETECTED"] + [e["after"]["status"] for e in self.history if e["event_type"] == "status_changed"]
+
+    # ---- decide
+    @property
+    def impact(self) -> dict[str, Any]:
+        return self.incident["impact"]
+
+    def actions(self, action: str | None = None, path: str | None = None) -> list[dict[str, Any]]:
+        acts = list((self.incident["plan"] or {}).get("actions", {}).values())
+        return [a for a in acts if (action is None or a["action"] == action) and (path is None or a["path"] == path)]
+
+    @staticmethod
+    def guard(action: dict[str, Any], name: str) -> dict[str, Any]:
+        return next(v for v in action["guards"] if v["guard"] == name)
+
 
 @pytest.fixture(scope="module")
 def replay(fixtures_dir):

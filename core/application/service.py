@@ -183,7 +183,7 @@ class IncidentService:
                 if act["requires_approval"] and act["state"] != "approved":
                     raise ApprovalMissing(action_id, list(self.policy.allowed("approve_action")), inc.status.value)
                 # 5. state preconditions
-                if inc.status is not Status.EXECUTING or act["state"] in ("queued", "executed", "rejected"):
+                if inc.status is not Status.EXECUTING or act["state"] in ("queued", "executed", "rejected", "refused"):
                     raise InvalidTransition(inc.status.value, "EXECUTING",
                                             f"Action '{action_id}' is {act['state']}; it cannot be executed now.")
                 inc = self._append(tx, inc, inc.decide_action_queued(action_id, key, actor=actor, role=role))

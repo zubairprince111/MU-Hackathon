@@ -1,7 +1,7 @@
 """Scenario B (corrected): the canary is failing (checklist 14-B, 4)."""
 import pytest
 
-from tests.scenarios.conftest import not_built, user_visible
+from tests.scenarios.conftest import user_visible
 
 S = "B"
 
@@ -38,6 +38,14 @@ def test_r2_spike_attributed_to_the_canary_route(replay):
     assert r.incident["evidence"]["metric"] and r.incident["evidence"]["log"] and r.incident["evidence"]["span"]
 
 
-@not_built("R3")
 def test_r3_sev2_confined_to_canary(replay):
-    assert replay(S).incident["severity"] == "SEV-2"
+    r = replay(S)
+    assert r.incident["severity"] == "SEV-2"
+    assert r.impact["scope"]["kind"] == "canary" and "canary" in r.incident["severity_reason"]
+
+
+def test_r4_least_invasive_fallback_first(replay):
+    r = replay(S)
+    levels = [a["ladder_level"] for a in r.actions()]
+    assert levels[0] == "fall_back" and "roll_back" in levels  # ladder order, least invasive first
+    assert r.incident["status"] in ("AWAITING_APPROVAL", "EXECUTING")

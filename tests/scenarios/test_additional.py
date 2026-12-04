@@ -75,9 +75,13 @@ def test_another_seed_reaches_the_same_answers(tmp_path_factory):
     subprocess.run([sys.executable, str(ROOT / "fixtures" / "make_fixtures.py"), "--seed", "7", "--out", str(out)],
                    check=True, capture_output=True)
     a = Replay(out, "A")
-    assert a.incident["status"] == "ATTRIBUTED"
+    assert "ATTRIBUTED" in a.statuses() and a.incident["status"] == "AWAITING_APPROVAL"
+    assert a.incident["severity"] == "SEV-1"
     assert a.incident["cause"]["object"] == "DestinationRule/ledger-service"
     assert {f["field"].rsplit(".", 1)[-1] for f in a.incident["cause"]["fields"]} == {
         "maxConnections", "http1MaxPendingRequests"}
     b = Replay(out, "B")
     assert b.att["failure_mode"]["code"] == "CANARY" and b.ev["paging_tier"] is None
+    assert b.incident["severity"] == "SEV-2"
+    g = Replay(out, "G")
+    assert g.incident["status"] == "ESCALATED" and g.incident["plan"]["contention"]

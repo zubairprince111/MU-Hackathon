@@ -94,7 +94,7 @@ def measure_from_requests(requests: Sequence[RequestObservation], spec: SloSpec,
                 final[r.request_id] = (r.attempt_number, r.failed)
     has_ids = bool(final)
 
-    def count(active: set[str]) -> tuple[int, int, list[list[int]]]:
+    def count(active: set[str], routes: dict[str, list[int]] | None = None) -> tuple[int, int, list[list[int]]]:
         total = failed = 0
         rescued = 0
         buckets: dict[int, list[int]] = {}
@@ -104,6 +104,8 @@ def measure_from_requests(requests: Sequence[RequestObservation], spec: SloSpec,
                 if "retry_of_failed" in hit & active and not has_ids and not r.failed:
                     rescued += 1  # a successful retry: its request did not fail for the user
                     buckets.setdefault(off, [0, 0])[1] -= 1
+                    if routes is not None:
+                        routes.setdefault(r.route, [0, 0])[1] -= 1
                 continue
             is_failed = final[r.request_id][1] if (has_ids and r.request_id and "retry_of_failed" in active) \
                 else r.failed
@@ -112,11 +114,18 @@ def measure_from_requests(requests: Sequence[RequestObservation], spec: SloSpec,
             b = buckets.setdefault(off, [0, 0])
             b[0] += 1
             b[1] += int(is_failed)
+            if routes is not None:
+                rc = routes.setdefault(r.route, [0, 0])
+                rc[0] += 1
+                rc[1] += int(is_failed)
         failed = max(0, failed - rescued)
         return total, failed, [[o, t, max(0, f)] for o, (t, f) in sorted(buckets.items())]
 
     all_names = {rule.name for rule in rules}
-    total, failed, buckets = count(all_names)
+    route_counts: dict[str, list[int]] = {}
+    total, failed, buckets = count(all_names, route_counts)
+    by_route = {rt: {"requests": t, "failed": max(0, f), "error_rate": _rate(max(0, f), t)}
+                for rt, (t, f) in sorted(route_counts.items())}
     results = []
     for rule in rules:
         first = [r for r, hit in zip(rows, matched, strict=True)
@@ -153,7 +162,7 @@ def measure_from_requests(requests: Sequence[RequestObservation], spec: SloSpec,
                 "error_rate": _rate(sum(r.failed for r in canary), len(canary)),
                 "source": [f"{c.get('rollout')}" for c in canary_routes if c.get("active", True)]},
         shed={"requests": len(shed), "rate": _rate(len(shed), len(rows))},
-        retries=retries, buckets=tuple(tuple(b) for b in buckets),
+        retries=retries, buckets=tuple(tuple(b) for b in buckets), extra={"by_route": by_route},
         notes=(() if has_ids else ("request rows carry no request_id: each retry row (attempt_number > 1) is "
                                    "treated as a retry of an earlier failed attempt (assumption A7)",)))
 

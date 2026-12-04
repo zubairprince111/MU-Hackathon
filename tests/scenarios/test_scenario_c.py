@@ -1,7 +1,7 @@
 """Scenario C (corrected): the mesh is shedding (checklist 14-C, 4, 5)."""
 import pytest
 
-from tests.scenarios.conftest import not_built, user_visible
+from tests.scenarios.conftest import user_visible
 
 S = "C"
 
@@ -35,6 +35,8 @@ def test_r2_attributed_to_the_rate_limit_change(replay):
     assert any(a["kind"] == "load_shedding" for a in r.incident["anomalies"])
 
 
-@not_built("R3")
 def test_r3_severity_not_from_shed_volume(replay):
-    assert replay(S).incident["severity"] in ("SEV-2", "SEV-3")
+    r = replay(S)
+    assert r.incident["severity"] in ("SEV-2", "SEV-3")
+    shed = r.path("request_observations")["shed"]
+    assert f"{shed['rate']:.1%}" in r.incident["severity_reason"]  # shed pain still stated, not hidden

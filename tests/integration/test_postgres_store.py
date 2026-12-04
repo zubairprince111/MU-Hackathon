@@ -14,7 +14,7 @@ def test_scenario_a_persists_and_survives_a_restart(pg_container):
     c = pg_container()
     out = c.analysis.analyse(c.sources("A"))
     before = c.service.get_incident(out["incident_id"])
-    assert before["status"] == "ATTRIBUTED"
+    assert before["status"] == "AWAITING_APPROVAL" and before["plan"] and before["severity"] == "SEV-1"
     restarted = pg_container()  # a new process: new store object, same database
     after = restarted.service.get_incident(out["incident_id"])
     assert after == before
@@ -67,7 +67,7 @@ def test_worker_down_api_ready_and_work_queued(pg_container):
     assert client.get("/incidents").status_code == 200
     c.store.heartbeat("worker-test", c.clock.now())
     assert dispatch_once(c) == 1 and dispatch_once(c) == 0
-    assert client.get("/incidents").json()["incidents"][0]["status"] == "ATTRIBUTED"
+    assert client.get("/incidents").json()["incidents"][0]["status"] == "AWAITING_APPROVAL"
 
 
 def test_postgres_unreachable_readiness_red_and_remediation_refused(pg_container):

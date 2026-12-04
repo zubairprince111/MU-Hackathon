@@ -96,13 +96,7 @@ def _actor_kind(who: str | None) -> str:
 
 
 def _host_service(host: str, topo: Topology) -> str:
-    """Host -> service id, via the directory's control-plane objects; DNS convention
-    <service>.<namespace>.svc... is accepted only on an EXACT service-id match."""
-    for o in topo.control_plane:
-        if o.host == host and (o.workload or o.labels.get("app.kubernetes.io/name")):
-            return o.workload or o.labels["app.kubernetes.io/name"]
-    first = host.split(".")[0]
-    return first if topo.service(first) else ""
+    return topo.service_for_host(host)
 
 
 def _host_of_service(service: str, topo: Topology) -> str:
@@ -371,6 +365,10 @@ def _emergency_reading(rev: ConfigRevision, pattern: str) -> dict[str, Any]:
         text += f"; the commit message word '{hint}' is a hint only, not a declaration"
     return {"is_emergency": emergency, "declared_flag": rev.is_emergency, "pattern_match": by_pattern,
             "message_hint": hint, "change_record_id": rev.change_record_id, "reading": text}
+
+
+actor_kind = _actor_kind  # public names for the planning guards (one reading of "who changed it")
+emergency_reading = _emergency_reading
 
 
 def _evidence(inp: AttributionInput, mode: str, signals, hosts, obj_ref: str = "") -> dict[str, list[str]]:

@@ -122,29 +122,29 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 
 ## 6. R3 — Blast radius and severity
 
-- [ ] Affected services + routes listed, with user-visible request count + user-visible error rate.
-- [ ] Internal vs user-visible error rate side by side, with amplification factor and its counters.
-- [ ] Budget charged once, on the user-visible rate.
-- [ ] One crashed pod of six → SEV-2, pod named, service NOT named as cause, no budget burn.
-- [ ] SEV-1 when burn crosses page threshold, threshold shown.
-- [ ] Never raise severity from log volume / report count.
-- [ ] Never widen blast radius to services that only share a namespace, team, or reverse dependency.
-- [ ] Severity changes recorded with a reason.
+- [ ] Affected services + routes listed, with user-visible request count + user-visible error rate. [T ✓ test_impact, scenario A · D ☐ UI]
+- [ ] Internal vs user-visible error rate side by side, with amplification factor and its counters. [T ✓ test_impact, scenario D · D ☐]
+- [ ] Budget charged once, on the user-visible rate. [T ✓ scenario D budget_charged · D ☐]
+- [ ] One crashed pod of six → SEV-2, pod named, service NOT named as cause, no budget burn. [T ✓ scenario E · D ☐]
+- [ ] SEV-1 when burn crosses page threshold, threshold shown. [T ✓ scenario A (projected, A12), H (fires) · D ☐]
+- [ ] Never raise severity from log volume / report count. [T ✓ test_loud_internal_service_never_raises_severity · D ☐]
+- [ ] Never widen blast radius to services that only share a namespace, team, or reverse dependency. [T ✓ not_widened list, scenario A · D ☐]
+- [ ] Severity changes recorded with a reason. [T ✓ severity_changed event + impact · D ☐]
 
 ## 7. R4 — Plan and safety
 
-- [ ] Plan ordered least → most invasive, ladder level named on each action:
+- [ ] Plan ordered least → most invasive, ladder level named on each action: [T ✓ test_planning, scenarios A, B · D ☐]
       retry with backoff, refresh, circuit-break, fall back, roll back, quarantine, escalate.
-- [ ] Every action: idempotency class, reversibility assessment, blast radius.
-- [ ] Non-idempotent action held with approval requirement + reason.
-- [ ] Self-heal ownership: REFUSES conflicting direct / out-of-band writes, naming the controller and
+- [ ] Every action: idempotency class, reversibility assessment, blast radius. [T ✓ · D ☐]
+- [ ] Non-idempotent action held with approval requirement + reason. [T ✓ unit (no A–H action is non-idempotent) · D ☐]
+- [ ] Self-heal ownership: REFUSES conflicting direct / out-of-band writes, naming the controller and [T ✓ scenarios A, G · D ☐]
       the conflict; PERMITS the approved Git-native path (R11).
-- [ ] Recent human change (< 30 min) or emergency-pattern change: HOLDS automatic execution pending a
+- [ ] Recent human change (< 30 min) or emergency-pattern change: HOLDS automatic execution pending a [T ✓ scenario F · D ☐]
       named human's approval, stating why (author, change age). Not a permanent block.
-- [ ] Never first step "restart the service that looks broken".
-- [ ] Never "safe because it worked last time".
-- [ ] No action without a reversibility assessment.
-- [ ] Execute WITHOUT approval ONLY if: not human < 30 min, not emergency pattern, not self-heal owned,
+- [ ] Never first step "restart the service that looks broken". [T ✓ no restart rung · D ☐]
+- [ ] Never "safe because it worked last time". [T ✓ guards read no execution history · D n/a]
+- [ ] No action without a reversibility assessment. [T ✓ · D ☐]
+- [ ] Execute WITHOUT approval ONLY if: not human < 30 min, not emergency pattern, not self-heal owned, [T ✓ test_l2_vs_l3 + every guard named · D ☐]
       action idempotent AND reversible, autonomy level allows it. Otherwise hold for approval or refuse,
       naming the guard. Judges check the refusal / hold is genuine.
 
@@ -153,7 +153,7 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 - [ ] Approved rollback executes and appears in audit trail with evidence.
 - [ ] Same action twice → one business effect, original result returned, `action_replayed` event
       recorded (not silently dropped). [T ✓ test_idempotency_and_outbox · D ☐]
-- [ ] Hold on a recent human change shows author + age of change.
+- [ ] Hold on a recent human change shows author + age of change. [T ✓ scenario F approval_requested note · D ☐]
 - [ ] Recovery that doesn't restore the SLI leaves the incident OPEN.
 - [ ] Each execution records action, actor, timestamp, evidence, outcome, before/after.
 - [ ] Prior history never lost when an action is applied.
@@ -218,7 +218,7 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 
 ## 14. Scenarios A–H (use corrected fixtures for Part II)
 
-- [ ] A (corrected): edge SLI + exclusions, two-window burn with stated assumption, cause [T ✓ R1+R2 parts; R3/R4 xfail · D ☐]
+- [ ] A (corrected): edge SLI + exclusions, two-window burn with stated assumption, cause [T ✓ R1–R4: SEV-1 (projected), Git rollback held · D ☐]
       DestinationRule/ledger-service with BOTH changes from the same commit (maxConnections 200→20 and
       http1MaxPendingRequests lowered), mechanism: UO 503s counted by upstream_rq_pending_overflow,
       upstream_cx_overflow as the earlier queueing signal.
@@ -227,10 +227,10 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 - [ ] C: 30% shed by limiter (9,000 requests); excluded and counted; user error rate separate. [T ✓ · D ☐]
 - [ ] D: upstream_rq_retry + upstream_rq_total shown; corrected 3,600/32,400 = 11.1%, [T ✓ · D ☐]
       3 attempts per failed request, load amplification ≈ 1.08x; budget on user-visible rate.
-- [ ] E: one CrashLoopBackOff pod of six; SEV-2; pod named; no budget burn. [T partial: pod named, no burn; SEV-2 xfail (R3) · D ☐]
-- [ ] F: human edited same object 22 min ago, emergency-pattern commit; rollback proposed not [T partial: principal, emergency reading; hold xfail (R4) · D ☐]
+- [ ] E: one CrashLoopBackOff pod of six; SEV-2; pod named; no budget burn. [T ✓ SEV-2, pod named, no burn · D ☐]
+- [ ] F: human edited same object 22 min ago, emergency-pattern commit; rollback proposed not [T ✓ held; principal, 22 min, emergency · D ☐]
       executed; audit shows principal, change age, refusal reason.
-- [ ] G: self-heal on the path; detect conflict, refuse, escalate, show evidence of two controllers. [T partial: attribution + revert evidence; refusal xfail (R4) · D ☐]
+- [ ] G: self-heal on the path; detect conflict, refuse, escalate, show evidence of two controllers. [T ✓ direct write refused, contention evidence, ESCALATED · D ☐]
       Git holds the bad value → flap ~0.7% ↔ 14%.
 - [ ] H: prior revision also broken, service fully down; no infinite retry; escalation with full [T partial: no infinite retry, platform readable, decline; escalation xfail (R6) · D ☐]
       evidence bundle; platform still readable.

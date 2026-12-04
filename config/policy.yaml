@@ -8,6 +8,14 @@ human_recency_minutes: 30
 autonomy:
   default_level: L1                         # L0 observe | L1 suggest | L2 act with approval | L3 act within guardrails
   approval_timeout_minutes: 15              # timeout escalates; it never auto-approves
+  l3_allowlist: [circuit_break]             # ladder levels L3 may run alone (idempotent + reversible only)
+                                            # Git remediation (R11) is never on this list: it always needs approval
+
+# Safety chain inputs (R4). The guard order is fixed in code (core/planning/guards.py).
+safety:
+  # A self-healing controller reverting writes on the target object = two controllers
+  # contending: the platform refuses to add another out-of-band writer and escalates.
+  contention_signals: [argocd_app_selfheal_reverts_total]
 
 roles:
   sre_on_call: "SRE on call"

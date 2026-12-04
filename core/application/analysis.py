@@ -1,5 +1,6 @@
 """The analysis pipeline (Pipes and Filters): Collect -> Observe -> Correlate ->
-Attribute. Decide/Remediate/Verify/Learn extend it in later phases.
+Attribute -> Decide (severity R3, plan + safety chain R4). Remediate/Verify/Learn
+extend it in later phases.
 
 Each stage takes typed input from the previous one and may END the chain with a
 reason that is returned and, once an incident exists, recorded in its history.
@@ -14,7 +15,9 @@ from typing import Any
 
 from core.attribution import AttributionInput, attribute
 from core.config import Policy, SloConfig, SloSpec
+from core.impact import ImpactInput, assess
 from core.lifecycle import Status
+from core.planning import PlanInput, SafetyContext, plan
 from core.ports import ChangeEvents, LogQuery, MetricsQuery, ServiceDirectory, TraceQuery
 from core.slo import SliMeasurement, evaluate_budget, measure_from_metrics, measure_from_requests
 from core.slo.detect import detect
@@ -68,10 +71,13 @@ def recompute(indicator: dict[str, Any], slo: SloConfig, spec: SloSpec, *, objec
 
 
 class AnalysisService:
-    def __init__(self, incidents, slo_provider: Callable[[], SloConfig], policy: Policy):
+    def __init__(self, incidents, slo_provider: Callable[[], SloConfig], policy: Policy,
+                 autonomy: Callable[[], str] | None = None):
         self.incidents = incidents  # IncidentService (driving port implementation)
         self.slo_provider = slo_provider
         self.policy = policy
+        # current autonomy level (L0 is forced while the kill switch is on); policy default otherwise
+        self.autonomy = autonomy or (lambda: policy.default_autonomy)
 
     def _spec(self, slo: SloConfig, src: Sources) -> SloSpec | None:
         topo = src.directory.topology()
@@ -124,14 +130,39 @@ class AnalysisService:
         if a.decision == "attributed":
             svc.record(iid, lambda inc: inc.decide_attribution(a.cause, a.evidence, a.ruled_out, actor=AGENT,
                                                                role=AGENT_ROLE, note=a.reason, details=details))
-            svc.transition(iid, to=Status.ATTRIBUTED.value, actor=SYSTEM, role=SYSTEM_ROLE,
-                           reason="object, field and values named with metric, log and span evidence and "
-                                  f"{len(a.ruled_out)} ruled-out alternative(s)")
-            ended = None
         else:
             svc.record(iid, lambda inc: inc.decide_decline(a.reason, a.missing, actor=AGENT, role=AGENT_ROLE,
                                                            details=details))
+
+        # R3: blast radius + severity (from measured impact, recorded either way)
+        imp = assess(ImpactInput(spec=spec, measurement=m_req, evaluation=report, attribution=details, topology=topo,
+                                 metrics=src.metrics.series(), severity=slo.severity, detection=slo.detection),
+                     prior_error_rate=slo.long_window_prior_error_rate)
+        svc.record(iid, lambda inc: inc.decide_severity(imp.severity["level"], imp.severity["reason"],
+                                                        actor=SYSTEM, role=SYSTEM_ROLE, details=imp.to_dict()))
+        if a.decision != "attributed":
             svc.transition(iid, to=Status.NEEDS_REVIEW.value, actor=SYSTEM, role=SYSTEM_ROLE,
                            reason="evidence insufficient: " + "; ".join(a.missing))
-            ended = "attribute"
-        return {"incident_id": iid, "ended_at": ended, "reason": a.reason, "incident": svc.get_incident(iid)}
+            return {"incident_id": iid, "ended_at": "attribute", "reason": a.reason, "incident": svc.get_incident(iid)}
+        svc.transition(iid, to=Status.ATTRIBUTED.value, actor=SYSTEM, role=SYSTEM_ROLE,
+                       reason="object, field and values named with metric, log and span evidence and "
+                              f"{len(a.ruled_out)} ruled-out alternative(s)")
+
+        # Decide (R4): recovery ladder + safety chain. Code guards decide; the model never does.
+        svc.transition(iid, to=Status.PLANNING.value, actor=SYSTEM, role=SYSTEM_ROLE, reason="always next")
+        pol = self.policy
+        p = plan(PlanInput(
+            incident_id=iid, cause=a.cause, failure_mode=details["failure_mode"]["code"], impact=imp.to_dict(),
+            topology=topo, revisions=src.changes.revisions(), change_events=src.changes.events(),
+            metrics=src.metrics.series(), evidence=a.evidence,
+            ctx=SafetyContext(now=window.end, human_recency_minutes=pol.human_recency_minutes,
+                              emergency_pattern=pol.emergency_commit_pattern, autonomy=self.autonomy(),
+                              l3_allowlist=pol.l3_allowlist, contention_signals=pol.contention_signals,
+                              approver_roles=pol.allowed("approve_action"))))
+        meta = {k: v for k, v in p.to_dict().items() if k not in ("actions", "plan_id")}
+        meta["clock"] = {"now": window.end.isoformat(), "basis": "end of the observed window (assumption A5)"}
+        svc.record(iid, lambda inc: inc.decide_plan(p.plan_id, p.actions, actor=AGENT, role=AGENT_ROLE, details=meta,
+                                                    request_approvals=p.next_status == Status.AWAITING_APPROVAL.value))
+        svc.transition(iid, to=p.next_status, actor=SYSTEM, role=SYSTEM_ROLE, reason=p.reason)
+        ended = "decide" if p.next_status != Status.EXECUTING.value else None
+        return {"incident_id": iid, "ended_at": ended, "reason": p.reason, "incident": svc.get_incident(iid)}
