@@ -1,0 +1,19 @@
+# Adapter selection (hexagonal ports). Swapping an adapter is a config change only.
+# Environment variables of the form CBO_<SECTION>_<KEY> override these values.
+adapters:
+  store: postgres              # postgres | memory
+  telemetry: fixture           # fixture | live (Phase 5)
+  changes: fixture             # fixture | git (Phase 4)
+  reasoning: rules             # rules | gemini | fault
+  remediation: simulated_cluster   # simulated_cluster | git_pr (Phase 4)
+  clock: system                # system | replay (pinned to the fixture window end)
+
+fixtures:
+  dir: fixtures
+  reading: corrected           # corrected | part1  (docs/assumptions.md A2)
+
+worker:
+  poll_interval_s: 1.0
+  heartbeat_interval_s: 2.0
+  stale_after_s: 10.0
+  max_attempts: 5

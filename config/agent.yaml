@@ -1,0 +1,20 @@
+# Bounded agent budgets (R15, R16). A breach stops the agent and escalates with its trajectory.
+budgets:
+  per_incident:
+    max_steps: 20
+    max_tool_calls: 40
+    max_tokens: 60000
+    max_wall_clock_s: 300
+  per_hour:
+    max_executed_actions: 5
+  loop_detection:
+    max_identical_plans: 2       # the 3rd identical plan/action is a loop
+
+tools_allowlist:
+  - query_metrics
+  - query_logs
+  - get_trace
+  - list_changes
+  - propose_attribution
+  - propose_plan
+  - open_revert_pr

@@ -1,0 +1,68 @@
+[project]
+name = "cha-bagan-ops-ai"
+version = "0.1.0"
+description = "Cha-Bagan Ops AI: an agentic incident commander for a service mesh (AI Builders Hackathon 2026)"
+requires-python = ">=3.12,<3.13"
+# Runtime dependencies are used ONLY outside core/ (adapters, api, worker).
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn==0.34.0",
+    "pydantic==2.10.4",
+    "psycopg[binary]==3.2.3",
+    "pyyaml==6.0.2",
+    "httpx==0.28.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.4",
+    "import-linter==2.1",
+    "ruff==0.8.4",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "integration: needs the docker-compose stack (Postgres)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["fixtures/make_fixtures.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Body", "fastapi.Query", "fastapi.Depends"]
+
+# ---------------------------------------------------------------- architecture
+# Layer contract: the domain core never imports an adapter, the API or the worker.
+# Third-party imports in core/ are checked by tests/architecture/test_core_imports.py
+# (stdlib-only allowlist), which also covers libraries that are not installed.
+[tool.importlinter]
+root_packages = ["core", "adapters", "api", "worker"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "core is independent of adapters, api and worker"
+type = "forbidden"
+source_modules = ["core"]
+forbidden_modules = ["adapters", "api", "worker"]
+
+[[tool.importlinter.contracts]]
+name = "core imports no framework, DB, HTTP or config library"
+type = "forbidden"
+source_modules = ["core"]
+forbidden_modules = ["fastapi", "starlette", "pydantic", "psycopg", "httpx", "uvicorn", "yaml"]
+
+[[tool.importlinter.contracts]]
+name = "api and worker reach core only through adapters.wiring or core ports"
+type = "independence"
+modules = ["api", "worker"]

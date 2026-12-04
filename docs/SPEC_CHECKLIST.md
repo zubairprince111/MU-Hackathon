@@ -17,7 +17,7 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 - [ ] Get the full fixtures pack: `fixtures/index.json`, `scenario-A..H.compact.json`,
       `make_fixtures.py`, `fixtures/corrected/`, `fixtures/advanced/`,
       `fixtures/advanced/variants/`, `fixtures/agentic/llm-faults.json`.
-- [ ] Decide and write down in `docs/assumptions.md`: which errata reading we use, long-window assumption, emergency pattern.
+- [x] Decide and write down in `docs/assumptions.md`: which errata reading we use, long-window assumption, emergency pattern. (T n/a, D n/a: docs/assumptions.md A2–A4)
 
 ---
 
@@ -152,7 +152,7 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 
 - [ ] Approved rollback executes and appears in audit trail with evidence.
 - [ ] Same action twice → one business effect, original result returned, `action_replayed` event
-      recorded (not silently dropped).
+      recorded (not silently dropped). [T ✓ test_idempotency_and_outbox · D ☐]
 - [ ] Hold on a recent human change shows author + age of change.
 - [ ] Recovery that doesn't restore the SLI leaves the incident OPEN.
 - [ ] Each execution records action, actor, timestamp, evidence, outcome, before/after.
@@ -170,12 +170,12 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 ## 10. Lifecycle and history (Section 9)
 
 - [ ] Statuses: DETECTED, ATTRIBUTING, ATTRIBUTED, NEEDS_REVIEW, PLANNING, AWAITING_APPROVAL,
-      EXECUTING, VERIFYING, RESOLVED, ESCALATED, with the exact transitions from the spec.
-- [ ] ATTRIBUTED requires evidence AND at least one ruled-out alternative.
-- [ ] AWAITING_APPROVAL rejection → NEEDS_REVIEW.
-- [ ] VERIFYING fail → PLANNING with recorded reason.
-- [ ] ESCALATED → PLANNING when human resumes, escalation reason kept.
-- [ ] Closure without verification is refused AND the refusal is recorded.
+      EXECUTING, VERIFYING, RESOLVED, ESCALATED, with the exact transitions from the spec. [T ✓ test_state_machine · D ☐]
+- [ ] ATTRIBUTED requires evidence AND at least one ruled-out alternative. [T ✓ · D ☐]
+- [ ] AWAITING_APPROVAL rejection → NEEDS_REVIEW. [T ✓ · D ☐]
+- [ ] VERIFYING fail → PLANNING with recorded reason. [T ✓ · D ☐]
+- [ ] ESCALATED → PLANNING when human resumes, escalation reason kept. [T ✓ · D ☐]
+- [ ] Closure without verification is refused AND the refusal is recorded. [T ✓ · D ☐]
 - [ ] Closure records recovery + budget consumed.
 - [ ] Never reset timestamps or delete the previous resolution entry.
 - [ ] 13 event types with event type, timestamp, actor/role, record ID, note or before/after.
@@ -190,10 +190,10 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
       409 missing approval (name approver role), 409 invalid transition (name current status),
       409 recent human change (name human + time + state left in), 409 closure without verification,
       200 replay (original outcome + record), 503 AI/telemetry down (input preserved).
-- [ ] The three 409s are distinguishable by the caller.
+- [ ] The three 409s are distinguishable by the caller. [T partial: approval / transition / closure 409s; recent-human-change 409 lands with the safety chain · D ☐]
 - [ ] Validation order: fields → identifiers → idempotency → auth/approval → state.
-      Replay answered with original outcome even if incident is now VERIFYING/RESOLVED.
-- [ ] Error body `{"error","message","detail"}`.
+      Replay answered with original outcome even if incident is now VERIFYING/RESOLVED. [T ✓ · D ☐]
+- [ ] Error body `{"error","message","detail"}`. [T ✓ test_health_signals · D ☐]
 - [ ] Async AI is fine; stored observation stays visible; polling is enough.
 
 ## 12. AI integration (Section 7)
@@ -304,7 +304,7 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
 
 ## 17. Architecture and engineering (Section 19, 14)
 
-- [ ] Hexagonal; core imports no framework/DB/HTTP/LLM/telemetry/Git/K8s library.
+- [ ] Hexagonal; core imports no framework/DB/HTTP/LLM/telemetry/Git/K8s library. [T ✓ tests/architecture (shown failing on a probe) · D n/a]
 - [ ] Ports: MetricsQuery, LogQuery, TraceQuery, ChangeEvent, Remediation, Reasoning,
       Notification, AuditStore, Clock; driving IncidentCommand.
 - [ ] Each telemetry port: fixture adapter + one free local live adapter.
@@ -322,9 +322,9 @@ Items marked (stretch) come from Sections 14A–14D that Part II does not make m
       on event history; chaos test killing worker, Collector, LLM adapter mid-incident (nothing lost
       or duplicated); at least one test on a state transition asserting the history.
 - [ ] Two identical submissions with same idempotency key → one business effect, original result
-      returned, `action_replayed` event recorded (demonstrated).
+      returned, `action_replayed` event recorded (demonstrated). [T ✓ · D ☐]
 - [ ] Remediation MUST be refused (fail-closed) if state store or audit trail unreachable; labelled
-      read-only mode. Other guards (approval, ownership, autonomy) can also refuse.
+      read-only mode. Other guards (approval, ownership, autonomy) can also refuse. [T ✓ in-process (MemoryStore down → READ_ONLY_MODE 503) · D ☐ compose]
 - [ ] (stretch, 14C) Two independent telemetry paths with automatic failover (show it).
 - [ ] R9 (mandatory): the platform's own query/polling load is bounded.
 - [ ] (stretch, 14B; the three alerts are mandatory via R13) Live dashboard: per service request rate, user-visible error rate, burn rate + windows,

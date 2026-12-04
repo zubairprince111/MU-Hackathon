@@ -1,0 +1,27 @@
+# Safety and permission policy (R4, R5, R15). Read by code guards, never by the model.
+emergency:
+  commit_message_pattern: "^EMERGENCY-"     # declared emergency pattern ("hotfix" is not one)
+  change_record_types: [emergency]          # a change-record ID of this type also counts
+
+human_recency_minutes: 30
+
+autonomy:
+  default_level: L1                         # L0 observe | L1 suggest | L2 act with approval | L3 act within guardrails
+  approval_timeout_minutes: 15              # timeout escalates; it never auto-approves
+
+roles:
+  sre_on_call: "SRE on call"
+  platform_engineer: "Platform engineer"
+  service_owner: "Service owner"
+  engineering_manager: "Engineering manager"
+  agent: "Sardar (AI agent)"
+
+permissions:
+  approve_action: [sre_on_call, platform_engineer]
+  execute_action: [sre_on_call, platform_engineer, agent]
+  close_incident: [sre_on_call, platform_engineer]
+  confirm_attribution: [sre_on_call, platform_engineer, service_owner]
+  change_severity: [sre_on_call, platform_engineer]
+  resume_escalation: [sre_on_call, platform_engineer]
+  reopen_incident: [sre_on_call, platform_engineer, service_owner]
+  kill_switch: [sre_on_call, platform_engineer, engineering_manager]

@@ -1,0 +1,26 @@
+# SLO configuration (R1, R8). Every value here is a tunable: changing it recomputes
+# budget, burn rate and tier decisions from stored data, with no code change.
+slos:
+  - service: payments-api
+    measured_at: gateway-edge
+    objective: 0.999          # 99.9 %
+    window_days: 30
+    budgeting: occurrences    # occurrences | timeslices
+    exclusions:               # Strategy + Specification rules, applied in this order
+      - canary_route          # traffic matched by an active canary route
+      - mesh_rate_limited     # rejected by the mesh local rate limiter (flag RL)
+      - retry_of_failed       # retried attempts of a request that already counts as failed
+
+# Multi-window, multi-burn-rate ladder (fixed by the statement, Section 5 / FAQ).
+# A tier fires only when BOTH windows exceed the factor.
+burn_ladder:
+  - {tier: 1, long: 1h, short: 5m, factor: 14.4}
+  - {tier: 2, long: 6h, short: 30m, factor: 6.0}
+  - {tier: 3, long: 1d, short: 2h, factor: 3.0}
+  - {tier: 4, long: 3d, short: 6h, factor: 1.0}
+
+# What we assume about the part of a long window a 5-minute fixture does not cover
+# (errata #5, docs/assumptions.md A3). Shown on screen next to every tier decision.
+long_window_prior:
+  assumption: clean
+  error_rate: 0.0

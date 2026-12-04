@@ -69,13 +69,16 @@ get Gemini key; pull the Gitea, otelcol-contrib, Prometheus, Loki, Tempo images
 in advance (slow downloads).
 
 Exit evidence:
-- [ ] `docs/fixtures-inventory.md` complete; gaps documented.
-- [ ] Architecture test passes, and is shown to fail when `core/` imports an adapter.
-- [ ] Same command twice with one key → one business effect, original outcome
-      returned, `action_replayed` event appended.
-- [ ] Event-store replay rebuilds the incident projection identically.
+- [x] `docs/fixtures-inventory.md` complete; gaps documented. (fixtures are self-generated, see A1)
+- [x] Architecture test passes, and is shown to fail when `core/` imports an adapter.
+      (tests/architecture; probe `core/_violation_probe.py` importing fastapi + an adapter → 3 tests FAILED, 2 contracts BROKEN; removed → pass)
+- [x] Same command twice with one key → one business effect, original outcome
+      returned, `action_replayed` event appended. (tests/unit/test_idempotency_and_outbox.py, MemoryStore)
+- [x] Event-store replay rebuilds the incident projection identically. (tests/replay/test_projection_rebuild.py)
 - [ ] Stop the worker → API stays ready, incident list readable, work queued.
       Stop Postgres → readiness red, remediation refused.
+      T: proven in-process (tests/unit/test_health_signals.py, FastAPI TestClient + MemoryStore).
+      D: NOT yet proven on docker-compose (Docker Desktop not installed on the dev laptop).
 
 ### Phase 1: One vertical workflow, scenario A corrected (H3 – H8)
 Depends on: Phase 0.
