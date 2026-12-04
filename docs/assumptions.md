@@ -139,3 +139,13 @@ In G, the controller log says our own earlier direct fix was reverted. The platf
   approval is requested while the incident is escalated.
 
 Without contention (A), the Git revert is simply held for approval.
+
+## A16. Overview: which incident, which stage
+The overview shows one incident at a time: the one picked in its selector, otherwise the newest
+incident that is not RESOLVED. The Sardar tracker maps the lifecycle status to the 8 pipeline
+stages: DETECTED → Observe, ATTRIBUTING → Correlate, NEEDS_REVIEW → Attribute (stopped),
+ATTRIBUTED / PLANNING / AWAITING_APPROVAL → Decide, EXECUTING → Remediate, VERIFYING → Verify,
+RESOLVED → all done. ESCALATED shows the last stage the incident reached. The dependency map is the
+analysed source's topology (`GET /incidents/{id}/topology`) marked with the stored impact
+assessment; the UI infers nothing. Burn bars use a linear scale from 0 to a rounded maximum that
+covers both the value and the threshold; each bar prints its own scale ends.

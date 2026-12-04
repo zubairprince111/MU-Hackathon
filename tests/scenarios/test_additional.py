@@ -17,6 +17,26 @@ def test_unknown_scenario_is_refused_not_substituted(replay, fixtures_dir):
     assert resp.status_code == 404 and resp.json()["error"] == "NOT_FOUND"
 
 
+def test_topology_endpoint_comes_from_the_incident_source(replay):
+    """The overview's dependency map is the analysed source's topology plus the stored impact marks."""
+    from fastapi.testclient import TestClient
+
+    from api.main import create_app
+    r = replay("A")
+    client = TestClient(create_app(r.c))
+    iid = r.c.service.list_incidents()[-1]["id"]
+    body = client.get(f"/incidents/{iid}/topology").json()
+    view = client.get(f"/incidents/{iid}").json()
+    assert body["available"] is True
+    ids = {s["id"] for s in body["services"]}
+    for d in body["dependencies"]:
+        assert d["from"] in ids and d["to"] in ids  # every edge joins known services
+    assert body["entry"] in ids and not any(d["to"] == body["entry"] for d in body["dependencies"])
+    assert body["marks"]["affected"] == view["impact"]["affected"]["services"]
+    assert set(body["marks"]["failing"]) <= ids
+    assert client.get("/incidents/INC-999/topology").status_code == 404
+
+
 def test_api_replay_queued_then_worker_runs_it(fixtures_dir):
     from fastapi.testclient import TestClient
 

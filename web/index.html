@@ -4,64 +4,57 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cha-Bagan Ops AI · Incident room</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">🍃</span>
-      <div>
-        <h1>Cha-Bagan Ops AI</h1>
-        <p class="sub">Kolapata Pay incident commander · the Sardar proposes, the Malik decides</p>
-      </div>
-    </div>
-    <div class="who" title="Your identity for approvals. Every approval names a human.">
-      <label>Name <input id="who-name" placeholder="your name" autocomplete="off"></label>
-      <label>Role <select id="who-role"></select></label>
-    </div>
-  </header>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="app">
+    <nav class="rail" aria-label="Sections">
+      <a href="#/overview" data-page="overview" aria-label="Overview" data-tip="Overview"></a>
+      <a href="#/incidents" data-page="incidents" aria-label="Incidents" data-tip="Incidents"></a>
+      <a href="#/services" data-page="services" aria-label="Services" data-tip="Services"></a>
+      <a href="#/replay" data-page="replay" aria-label="Replay a scenario" data-tip="Replay"></a>
+      <a href="#/health" data-page="health" aria-label="Platform health" data-tip="Health"></a>
+      <a href="#/settings" data-page="settings" aria-label="Settings and identity" data-tip="Settings"></a>
+      <span class="spacer"></span>
+      <a href="#/settings" class="me" id="rail-me" aria-label="Your identity for approvals" data-tip="Your identity">?</a>
+    </nav>
 
-  <div id="health" class="health" role="status" aria-live="polite"></div>
-
-  <main class="layout">
-    <aside class="side">
-      <section class="card">
-        <h2>Replay a scenario</h2>
-        <p class="muted small" id="fixtures-label"></p>
-        <div class="row">
-          <select id="scenario"></select>
-          <select id="reading" title="Errata reading (docs/assumptions.md A2)">
-            <option value="corrected">corrected</option>
-            <option value="part1">part1</option>
-          </select>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand" title="Cha-Bagan Ops AI: the Sardar proposes, the Malik decides">Cha-Bagan</div>
+        <nav class="toptabs" aria-label="Main">
+          <a href="#/overview" data-page="overview">Overview</a>
+          <a href="#/incidents" data-page="incidents">Incidents</a>
+          <a href="#/services" data-page="services">Services</a>
+          <a href="#/replay" data-page="replay">Replay</a>
+        </nav>
+        <div class="top-right">
+          <a href="#/incidents/human" class="iconbtn" id="bell" aria-label="Incidents waiting for a human" data-tip="Waiting for a human"></a>
+          <a href="#/settings" class="iconbtn avatar" id="top-me" aria-label="Your identity for approvals" data-tip="Your identity">?</a>
         </div>
-        <div class="row">
-          <button id="run-inline" class="primary">Run now</button>
-          <button id="run-queued" title="Queue for the worker (the API stays up while the worker is down)">Queue</button>
-        </div>
-        <p id="run-result" class="small muted"></p>
-      </section>
-      <section class="card">
-        <h2>Incidents</h2>
-        <ul id="incidents" class="incidents"></ul>
-      </section>
-    </aside>
+      </header>
 
-    <section id="room" class="room">
-      <div class="empty">Select an incident or replay a scenario.</div>
-    </section>
-  </main>
+      <div id="banner" class="banner" role="status" aria-live="polite"></div>
+      <main id="main" tabindex="-1"><div id="view"></div></main>
 
-  <aside id="drawer" class="drawer" aria-hidden="true">
+      <footer class="foot">
+        <span id="foot-left"></span>
+        <span id="foot-right" role="status" aria-live="polite"></span>
+      </footer>
+    </div>
+  </div>
+
+  <aside id="drawer" class="drawer" aria-hidden="true" aria-labelledby="drawer-title" role="dialog">
     <div class="drawer-head">
       <h3 id="drawer-title">Evidence</h3>
-      <button id="drawer-close" aria-label="Close">✕</button>
+      <button id="drawer-close" class="iconbtn" aria-label="Close the record"></button>
     </div>
     <p class="untrusted">Untrusted data: shown as text, never followed as instructions.</p>
     <pre id="drawer-body"></pre>
   </aside>
 
   <div id="toast" class="toast" role="alert"></div>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

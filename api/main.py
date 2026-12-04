@@ -168,6 +168,30 @@ def create_app(container: Container | None = None) -> FastAPI:
         return {"incident_id": incident_id, "record_id": record_id, "type": type(rec).__name__,
                 "source": src, "record": json.loads(json.dumps(body, default=str))}
 
+    @app.get("/incidents/{incident_id}/topology")
+    def topology(incident_id: str):
+        """The dependency map behind an incident, from the same source its analysis read, marked
+        with what the stored impact assessment found. Nothing here is inferred by the UI."""
+        view = c.service.get_incident(incident_id)
+        src = view.get("source") or {}
+        if src.get("kind") != "fixture":
+            return {"incident_id": incident_id, "available": False,
+                    "reason": f"no topology source for incident source kind {src.get('kind') or 'unknown'}"}
+        topo = c.sources(src["scenario"], src.get("reading")).directory.topology()
+        impact = view.get("impact") or {}
+        scope = impact.get("scope") or {}
+        affected = list((impact.get("affected") or {}).get("services") or [])
+        failing = list(scope.get("failing_services") or [])
+        return {"incident_id": incident_id, "available": True, "source": src, "measured_at": view.get("service"),
+                "entry": next((d["from"] for d in topo.dependencies if d.get("path") == "edge"
+                               and not any(x.get("to") == d["from"] for x in topo.dependencies)), None),
+                "services": [{"id": s.id, "name": s.name, "owner": s.owner, "on_edge_path": s.on_edge_path}
+                             for s in topo.services],
+                "dependencies": [dict(d) for d in topo.dependencies],
+                "routes": [{"route": r.route, "service": r.service, "upstreams": list(r.upstreams)} for r in topo.routes],
+                "marks": {"affected": affected, "failing": failing, "scope": scope.get("kind"),
+                          "assessed": bool(impact)}}
+
     @app.get("/incidents/{incident_id}/indicator")
     def indicator(incident_id: str, objective: float | None = None, window_days: int | None = None):
         """Budget, burn and tier decisions recomputed from the STORED counts under the current
