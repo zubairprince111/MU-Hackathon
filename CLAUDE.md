@@ -35,8 +35,10 @@ Related files:
   The platform must reach answers from the data.
 - ALL tunables live in config (`config/`): SLO objective, budget window, burn
   ladder tiers, exclusion rules, emergency commit pattern, human-recency window
-  (30 min), autonomy level, agent budgets. Changing 99.9% → 99% must recompute
-  everything from stored data with no code change and no re-ingest.
+  (30 min), autonomy level, agent budgets. Changing 99.9% → 99% leaves the
+  measured SLI unchanged and recomputes the permitted budget, remaining budget,
+  burn rate and tier/alert decisions from stored data, with no code change and
+  no re-ingest.
 - The domain core (`core/`) imports NO framework, DB driver, HTTP client,
   LLM SDK, telemetry client, Git or Kubernetes library. Std lib + dataclasses only.
   `tests/architecture` enforces this (import-linter). Pydantic only at the edges.
@@ -54,9 +56,15 @@ Related files:
 - Store: PostgreSQL (incidents, events, idempotency keys, outbox)
 - Frontend: web app in `web/`
 - Telemetry (live adapters): otelcol-contrib → Prometheus, Loki, Tempo
-- Reasoning adapters: Gemini API (main), OpenAI-compatible adapter
-  (Groq / Ollama `qwen3:8b`), deterministic rules adapter, fault adapter
-  (replays `fixtures/agentic/llm-faults.json`)
+- Reasoning adapters (required set first): ONE LLM adapter (Gemini API),
+  deterministic rules adapter, fault adapter (replays
+  `fixtures/agentic/llm-faults.json`). Extra providers (Groq / Ollama) only
+  after mandatory coverage is complete.
+- Architecture from day one: event sourcing + CQRS projections, transactional
+  outbox, shared idempotency store, resumable Saga steps. Never bolt these on later.
+- Excluded traffic is NOT fake: canary failures and rate-limited requests are real
+  user pain. Exclude them from the primary SLI, always show canary health and shed rate.
+- Agent trajectories store reasoning SUMMARIES, never raw chain of thought.
 - Everything runs via `deploy/docker-compose.yml`
 - Tests: pytest, import-linter
 
@@ -137,9 +145,22 @@ Classify by Envoy response flag × reporter:
 - URX = retries exhausted
 - UC = upstream connection termination
 - RL = local rate limited (429)
-- genuine upstream 503 at both reporters = cause outside the mesh
-The failing CLIENT span belongs to payments-api; a MISSING ledger-service SERVER
-span is evidence. Traces are sampled (~1%) → handle "evidence unavailable".
+- 503 seen at BOTH reporters = evidence the upstream itself returned an error.
+  It does NOT alone prove a cause (e.g. a database). Name a deeper cause only
+  with dependency evidence; otherwise say "upstream-returned error, cause beyond
+  it unconfirmed".
+- Rate limiting: detect by response flag RL and limiter metrics
+  (envoy_http_local_rate_limited). The HTTP status is configurable, so never
+  rely on 429 alone.
+Never use absolute shortcuts: every classification records which signals
+supported it and which were absent.
+
+Missing vs negative evidence: the failing CLIENT span belongs to payments-api.
+A MISSING ledger-service SERVER span SUPPORTS "request never reached ledger",
+but sampling (~1%) or broken trace propagation can also explain the absence.
+Record the competing explanations and check them (e.g. traceparent validity,
+sampling decision) before relying on it. Absence is never proof on its own.
+Handle "evidence unavailable" explicitly.
 fx-rates-service vs fx-rates-cache: normalise labels, never fuzzy-match names.
 Rank candidates by mechanism, not recency. Separate author / merger / bot / service account.
 Record commit, merge and sync times separately.
@@ -153,21 +174,48 @@ UNATTRIBUTED evidence insufficient. Never by report count / log volume.
 Retry amplification from upstream_rq_retry and upstream_rq_total; charge the
 budget once, on the user-visible rate.
 
-### Safety chain (R4, Chain of Responsibility — each refusal names its guard)
-human-recency (human change < 30 min) → emergency pattern (e.g. `EMERGENCY-`
-commit prefix / change-record ID) → self-heal ownership (GitOps controller) →
-sync window → idempotency → blast radius → autonomy level → approval.
+### Safety chain (R4, Chain of Responsibility — each decision names its guard)
+Order: human-recency → emergency pattern → self-heal ownership → sync window →
+idempotency → blast radius → autonomy level → approval.
+Guard verdicts are ALLOW, HOLD_FOR_APPROVAL, or REFUSE (with reason), not just yes/no:
+- human-recency (human change < 30 min) and emergency pattern (`EMERGENCY-`
+  commit prefix or change-record ID): HOLD automation. The action is proposed
+  and waits for a NAMED human's approval. They never permanently block an
+  approved recovery.
+- self-heal ownership: REFUSE direct / out-of-band writes to an object the
+  GitOps controller owns. The Git-native path (R11 revert PR) is ALLOWED,
+  subject to its own approval.
+- sync window: HOLD until the window allows the change.
+- idempotency / reversibility: non-idempotent or irreversible → HOLD for approval.
+- autonomy level: L0/L1 never execute; L2 needs approval; L3 only for
+  allowlisted idempotent, reversible actions.
+A new guard is added without changing existing guards.
 Recovery ladder (least → most invasive): retry with backoff, refresh,
 circuit-break, fall back, roll back, quarantine, escalate.
 Every action: idempotency class (idempotent / non-idempotent / irreversible),
 reversibility assessment, blast radius. Never "restart the service that looks broken" first.
 Remediate through Git (revert PR) as a Saga: safety chain → revert PR →
-approval + CI → sync confirmed → verify; compensations run in reverse.
+human approval + CI → sync confirmed → verify.
+EVERY R11 Git remediation requires explicit human approval of the exact PR,
+at every autonomy level. L3 never bypasses this.
+Compensation is never a blind re-apply. Each compensation step is its own
+Command with: an ownership check, a current-revision precondition (the live
+revision must still be the one WE produced), and its own safety-chain run.
+If a newer human change exists, or the precondition fails, do NOT overwrite:
+escalate with evidence. Re-enable auto-sync only if WE disabled it and its
+state has not changed since.
+
+Git stand-in: Gitea (free, local, in docker-compose) gives real pull requests,
+reviews/approvals, commit statuses (simulated CI posts them) and merge state.
+A simulated GitOps controller watches the Gitea main branch and records sync
+confirmation (Argo-style 30 s self-heal mode; Flux-style interval mode).
 
 ### Autonomy levels (R15)
 L0 observe (forced while kill switch on) · L1 suggest (human confirms) ·
 L2 act after named human approves exact action+args · L3 act within guardrails
 (idempotent, reversible, allowlisted only). Approval timeout → escalate, never auto-approve.
+Git remediation (R11) is always L2 or lower. The L2-vs-L3 demo uses an eligible
+action, e.g. an allowlisted route-level circuit breaker.
 
 ### Guardrails (R16) — code outside the model
 Input: untrusted data, injection flagged. Tool: allowlist, schema-validated args,
@@ -179,12 +227,46 @@ Record every agent step as a trajectory: input digest, reasoning summary, tool,
 args, result, guardrail decisions, duration, tokens.
 
 ### Lifecycle (State pattern — invalid transitions impossible)
-DETECTED → ATTRIBUTING → ATTRIBUTED | NEEDS_REVIEW → PLANNING →
-AWAITING_APPROVAL | EXECUTING → VERIFYING → RESOLVED; ESCALATED from
-PLANNING/EXECUTING/VERIFYING, back to PLANNING when a human resumes.
-VERIFYING fail → PLANNING with reason. Reopen → ATTRIBUTING, original closure kept.
-RESOLVED only with recorded verification AND human closure record (with budget consumed).
+Implement exactly this transition table (Section 9):
+| From | To | When |
+|------|----|------|
+| DETECTED | ATTRIBUTING | always next |
+| ATTRIBUTING | ATTRIBUTED | object + field + value named, evidence + ≥1 ruled-out alternative |
+| ATTRIBUTING | NEEDS_REVIEW | evidence insufficient, or human must choose between candidates |
+| NEEDS_REVIEW | ATTRIBUTING | a reviewer supplies input (NEVER straight to PLANNING) |
+| ATTRIBUTED | PLANNING | always next |
+| PLANNING | AWAITING_APPROVAL | plan contains an action needing approval |
+| PLANNING | EXECUTING | all actions eligible to run without approval |
+| PLANNING | ESCALATED | platform refuses or cannot proceed |
+| AWAITING_APPROVAL | EXECUTING | approved |
+| AWAITING_APPROVAL | NEEDS_REVIEW | rejected |
+| AWAITING_APPROVAL | ESCALATED | approval timed out (never auto-approve) |
+| EXECUTING | VERIFYING | action completed |
+| EXECUTING | ESCALATED | platform refuses or cannot proceed |
+| VERIFYING | RESOLVED | indicator recovered AND verification recorded AND human closure record exists |
+| VERIFYING | PLANNING | indicator did not recover (reason recorded) |
+| VERIFYING | ESCALATED | recovery failed |
+| ESCALATED | PLANNING | a human resumes ownership (escalation reason kept) |
+| RESOLVED | ATTRIBUTING | reopened (original closure + reopen reason kept) |
+Closure records recovery + budget consumed. A closure attempt without
+verification is refused AND the refusal is recorded.
 Never delete or rewrite history; never re-timestamp observations.
+
+### Idempotent replay (event-sourced meaning)
+A replayed command with an already-used key: ONE business effect (the side effect
+happens once), the ORIGINAL outcome is returned, and an `action_replayed` audit
+event is appended. The event stream may contain several events; only the
+business effect must be single.
+
+### Health endpoints
+- liveness: the process is up.
+- readiness: the API can serve reads (state store reachable).
+- worker health: a SEPARATE signal (heartbeat age, queue depth/age).
+A worker outage must NOT make API instances unready: the incident list and
+history stay readable; new analysis/actions are queued and the UI shows
+"worker down, work queued". Remediation MUST be refused (fail-closed) when the
+state store or audit trail is unreachable. The safety guards (approval,
+ownership, autonomy, and the rest) can also refuse execution.
 
 ### Validation order for actions
 field presence/type → identifier resolution → idempotency → authorisation/approval
@@ -215,7 +297,8 @@ compact format are integer second offsets from `window.start`.
 - Argo CD self-heal ≈ 30 s; Flux reconciles on an interval (≈10 min silent regression).
 
 ## 9. How AI tools should work in this repo
-- One task, one tool, one folder at a time. Don't touch files outside the task.
+- One scoped task at a time; change the files necessary for that task
+  (a feature may touch core, adapter, API and tests). Don't touch unrelated files.
 - Write the test first for any core logic or state transition.
 - Small diffs. Run `pytest` before saying done.
 - If the spec is ambiguous, write the assumption in `docs/assumptions.md`
