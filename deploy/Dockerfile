@@ -12,6 +12,7 @@ COPY adapters ./adapters
 COPY api ./api
 COPY worker ./worker
 COPY config ./config
+COPY web ./web
 COPY fixtures ./fixtures
 RUN python fixtures/make_fixtures.py
 

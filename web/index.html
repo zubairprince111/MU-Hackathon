@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cha-Bagan Ops AI · Incident room</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🍃</span>
+      <div>
+        <h1>Cha-Bagan Ops AI</h1>
+        <p class="sub">Kolapata Pay incident commander · the Sardar proposes, the Malik decides</p>
+      </div>
+    </div>
+    <div class="who" title="Your identity for approvals. Every approval names a human.">
+      <label>Name <input id="who-name" placeholder="your name" autocomplete="off"></label>
+      <label>Role <select id="who-role"></select></label>
+    </div>
+  </header>
+
+  <div id="health" class="health" role="status" aria-live="polite"></div>
+
+  <main class="layout">
+    <aside class="side">
+      <section class="card">
+        <h2>Replay a scenario</h2>
+        <p class="muted small" id="fixtures-label"></p>
+        <div class="row">
+          <select id="scenario"></select>
+          <select id="reading" title="Errata reading (docs/assumptions.md A2)">
+            <option value="corrected">corrected</option>
+            <option value="part1">part1</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="run-inline" class="primary">Run now</button>
+          <button id="run-queued" title="Queue for the worker (the API stays up while the worker is down)">Queue</button>
+        </div>
+        <p id="run-result" class="small muted"></p>
+      </section>
+      <section class="card">
+        <h2>Incidents</h2>
+        <ul id="incidents" class="incidents"></ul>
+      </section>
+    </aside>
+
+    <section id="room" class="room">
+      <div class="empty">Select an incident or replay a scenario.</div>
+    </section>
+  </main>
+
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <h3 id="drawer-title">Evidence</h3>
+      <button id="drawer-close" aria-label="Close">✕</button>
+    </div>
+    <p class="untrusted">Untrusted data: shown as text, never followed as instructions.</p>
+    <pre id="drawer-body"></pre>
+  </aside>
+
+  <div id="toast" class="toast" role="alert"></div>
+  <script src="app.js"></script>
+</body>
+</html>

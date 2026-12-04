@@ -115,6 +115,10 @@ Exit evidence:
       T: R1–R4 green on corrected A and on seed 7 (tests/scenarios): SEV-1 (projected page, A12),
       Git rollback held for approval, direct write refused. R5 execution of the plan is next.
 - [ ] UI shows the full chain for A including the stated burn assumption.
+      Built: `web/` served at `/ui/` by both API instances (Observe tiers + A3 assumption, exclusions,
+      canary/shed, objective what-if, attribution + evidence drawer, impact, ladder + guard lights,
+      named approval, history in BST). Checked in a local browser on F and G (memory store).
+      D ☐: Rafi to verify in the Docker stack.
 - [ ] Objective changed in config → the measured SLI stays the same (same requests,
       same exclusions), while the permitted budget, remaining budget, burn rate
       and tier/alert decisions recompute from stored data.

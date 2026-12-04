@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cbo-api-memory",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "uvicorn", "--factory", "api.main:app_factory", "--port", "8765"],
+      "env": { "CBO_ADAPTERS_STORE": "memory" },
+      "port": 8765
+    }
+  ]
+}

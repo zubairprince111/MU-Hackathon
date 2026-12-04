@@ -12,11 +12,13 @@ import dataclasses
 import json
 import os
 import socket
+from pathlib import Path
 from typing import Any
 
 from fastapi import Body, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from adapters.store.memory import StoreUnavailable
 from adapters.wiring import Container, build
@@ -30,6 +32,7 @@ STATUS = {
     "READ_ONLY_MODE": 503, "DEPENDENCY_UNAVAILABLE": 503,
 }
 INSTANCE = os.environ.get("CBO_INSTANCE", socket.gethostname())
+WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 
 
 def error_body(code: str, message: str, detail: str, **extra: Any) -> dict[str, Any]:
@@ -91,6 +94,25 @@ def create_app(container: Container | None = None) -> FastAPI:
         return {**st, "worker": "down" if down else "up",
                 "message": "worker down, work queued" if down else "worker healthy",
                 "stale_after_s": c.settings.worker_stale_after_s}
+
+    # ------------------------------------------------------------------ operator UI (static, same origin)
+    if WEB_DIR.is_dir():
+        app.mount("/ui", StaticFiles(directory=WEB_DIR, html=True), name="ui")
+
+        @app.get("/", include_in_schema=False)
+        def root():
+            return RedirectResponse("/ui/")
+
+    @app.get("/config/view")
+    def config_view():
+        """What the UI needs to label decisions: roles, permissions, autonomy, display timezone."""
+        p = c.policy
+        return {"roles": p.roles, "permissions": {k: list(v) for k, v in p.permissions.items()},
+                "autonomy": {"default_level": p.default_autonomy, "l3_allowlist": list(p.l3_allowlist),
+                             "approval_timeout_minutes": p.approval_timeout_minutes},
+                "human_recency_minutes": p.human_recency_minutes, "emergency_pattern": p.emergency_commit_pattern,
+                "display_timezone": {"name": "BST", "utc_offset_minutes": 360},
+                "fixtures": {"reading": c.settings.fixtures_reading, "label": "simulated"}}
 
     # ------------------------------------------------------------------ read side
     @app.get("/slo")
