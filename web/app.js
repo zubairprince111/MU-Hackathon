@@ -150,7 +150,17 @@ function renderChrome() {
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   const initial = (S.who.name.trim()[0] || "?").toUpperCase();
-  $("rail-me").textContent = initial; $("top-me").textContent = initial;
+  $("rail-me").textContent = initial;
+  const names = { overview: "Overview", incidents: "Incidents", services: "Services", replay: "Replay", health: "Health", settings: "Settings" };
+  const crumbs = [[`#/${r.page}`, names[r.page]]];
+  if (r.page === "incidents" && r.id === "human") crumbs.push(["#/incidents/human", "Waiting for a human"]);
+  else if (r.page === "incidents" && r.id) {
+    crumbs.push([`#/incidents/${encodeURIComponent(r.id)}`, r.id]);
+    const tab = ROOM_TABS.find(([k]) => k === (r.tab || "observe"));
+    if (tab) crumbs.push([`#/incidents/${encodeURIComponent(r.id)}/${tab[0]}`, tab[1]]);
+  }
+  $("crumbs").innerHTML = `<ol>${crumbs.map(([href, label], i) => i === crumbs.length - 1
+    ? `<li><span aria-current="page">${esc(label)}</span></li>` : `<li><a href="${href}">${esc(label)}</a></li>`).join("")}</ol>`;
   const waiting = S.incidents.filter((i) => NEEDS_HUMAN.includes(i.status)).length;
   $("bell").innerHTML = icon("bell", 24) + (waiting ? `<span class="count">${waiting}</span>` : "");
   $("bell").setAttribute("aria-label", `${waiting} incident${waiting === 1 ? "" : "s"} waiting for a human`);

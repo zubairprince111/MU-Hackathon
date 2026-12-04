@@ -63,12 +63,11 @@ button, select, input { font: inherit; color: inherit; }
 .shell { min-width: 0; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; gap: 28px; padding: 6px 4px 0; flex-wrap: wrap; }
 .brand { font-size: 28px; font-weight: 700; letter-spacing: -.02em; min-width: 200px; }
-.toptabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.toptabs a { text-decoration: none; color: var(--ink-2); font-size: 17px; padding: 8px 18px 10px; position: relative; }
-.toptabs a:hover { color: var(--ink); }
-.toptabs a.on { color: var(--ink); font-weight: 600; }
-.toptabs a.on::before { content: ""; position: absolute; left: 18px; right: 18px; bottom: 0; height: 5px;
-  border-radius: 5px; background: var(--yellow); }
+.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; font-size: 16px; }
+.crumbs li + li::before { content: "/"; color: #b3b9c3; margin: 0 8px 0 4px; }
+.crumbs a { color: var(--muted); text-decoration: none; border-radius: 6px; padding: 2px 4px; }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; }
+.crumbs [aria-current] { color: var(--ink); font-weight: 600; padding: 2px 4px; box-shadow: inset 0 -4px 0 var(--yellow); }
 .top-right { margin-left: auto; display: flex; gap: 12px; align-items: center; }
 .iconbtn { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; border: 0;
   background: transparent; text-decoration: none; cursor: pointer; position: relative; }
@@ -333,9 +332,8 @@ details[open] summary { margin-bottom: 8px; }
   .rail [data-tip]:hover::after, .rail [data-tip]:focus-visible::after { left: 50%; top: auto; bottom: 56px; transform: translateX(-50%); }
   .topbar { gap: 10px; }
   .brand { font-size: 22px; }
-  .toptabs { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; }
-  .toptabs a { font-size: 15px; padding: 8px 12px 10px; }
-  .toptabs a.on::before { left: 12px; right: 12px; }
+  .crumbs { order: 3; width: 100%; }
+  .crumbs ol { font-size: 14px; }
   .page-head h1 { font-size: 26px; }
   .select { min-width: 0; width: 100%; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -357,5 +355,5 @@ details[open] summary { margin-bottom: 8px; }
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 @media (forced-colors: active) {
-  .stepper li.current .c, .rail a.on, .toptabs a.on::before { forced-color-adjust: none; }
+  .stepper li.current .c, .rail a.on { forced-color-adjust: none; }
 }
