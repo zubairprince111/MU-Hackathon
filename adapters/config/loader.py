@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from core.config import AgentBudgets, BurnTier, Policy, SloConfig, SloSpec
+from core.config import AgentBudgets, BurnTier, DetectionConfig, Policy, SloConfig, SloSpec
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = Path(os.environ.get("CBO_CONFIG_DIR", ROOT / "config"))
@@ -31,7 +31,8 @@ def load_slo(config_dir: Path = CONFIG_DIR, overrides: dict[str, Any] | None = N
         burn_ladder=tuple(BurnTier(int(t["tier"]), str(t["long"]), str(t["short"]), float(t["factor"]))
                           for t in raw["burn_ladder"]),
         long_window_prior_error_rate=float(prior.get("error_rate", 0.0)),
-        long_window_prior_assumption=str(prior.get("assumption", "clean")))
+        long_window_prior_assumption=str(prior.get("assumption", "clean")),
+        detection=DetectionConfig(**{k: v for k, v in (raw.get("detection") or {}).items()}))
 
 
 def load_policy(config_dir: Path = CONFIG_DIR) -> Policy:

@@ -17,8 +17,11 @@ which reading a run used.
 ## A3. Long-window assumption for the 5-minute fixtures
 A 5-minute fixture has no 1 h / 6 h / 1 d / 3 d data. We assume the prior part of each long
 window was clean, at the 0% error rate. Scenario A: 1 h burn = 14.2% × 5/60 ÷ 0.1% ≈ 11.8×,
-which is < 14.4×, so tier 1 does not page on this data alone. It will be a config value
-in `config/slo.yaml` (proposed, Task 4) and stated on screen. The 72 h file (R8) needs no
+which is < 14.4×, so tier 1 does not page on this data alone. Implemented: it is
+`long_window_prior` in `config/slo.yaml`, written into every tier decision's `long_basis` and
+into the evaluation's `assumption` text. We also report how long the observed rate must last
+before tier 1 pages (A: ≈ 1.1 min after the window). Setting `assumption: sustained,
+error_rate: 0.142` makes tier 1 fire on the same stored data. The 72 h file (R8) needs no
 assumption.
 
 ## A4. Emergency pattern
@@ -32,5 +35,53 @@ from that clock, so F's change at 01:43 is 22 minutes old.
 ## A6. Fixture key names and extra blocks
 The spec shows only `request_observations`. We named the other lists `metric_series`,
 `log_lines`, `trace_spans` and `config_revisions` (Section 10 / A.3 names). `topology`,
-`change_events` and `simulation` are our design. The fixture adapter (proposed) will
-also accept common aliases.
+`change_events` and `simulation` are our design. The fixture adapter (implemented) also
+accepts common aliases.
+
+## A7. Retries without a request ID
+The baseline compact rows have no `request_id`. A row with `attempt_number > 1` exists only
+because an earlier attempt failed, so the `retry_of_failed` rule removes every such row. The
+first attempt carries the user-visible outcome. If a retry row SUCCEEDED, that request did not
+fail for the user, so one failure is subtracted. When rows carry `request_id` (advanced files),
+attempts are grouped and the LAST attempt's outcome is the user-visible one. On the metric
+path, the edge counter already counts each user request once. The retry rule removes 0 there
+and says so. Amplification comes from `upstream_rq_total / (total − upstream_rq_retry)`.
+
+## A8. Detection (when an incident is opened)
+Loading data is not detecting an incident. Observe opens one when any of these hold. All
+thresholds are in `config/slo.yaml` under `detection`:
+- the user-visible burn over the observed window exceeds 1×;
+- canary traffic fails above 5%;
+- the limiter sheds more than 5% of edge traffic;
+- a pod is in CrashLoopBackOff.
+
+Otherwise the pipeline ends at Observe and returns the reason. Excluded traffic is real user
+pain, so B, C and E open incidents even though their user SLI is healthy.
+
+## A9. Budget traffic
+The 30-day budget assumes traffic at the observed user-visible rate:
+- A: 100 req/s × 30 d = 259,200,000 requests, so the budget is 259,200 failures;
+- A's 4,260 failures use 1.64% of it.
+
+The prior part of the budget window uses the A3 prior. The text is shown as `traffic_basis`.
+
+## A10. Object targets in our fixtures
+Real Istio and Kubernetes objects say what they apply to: VirtualService hosts, an EnvoyFilter's
+workloadSelector, the workload of a Rollout or Deployment. The generator writes these as `host` and
+`workload` / `workload_selector`. Attribution ties a change to the failing path only through
+these exact, normalised identifiers. It never compares names for similarity. A revision on an
+object missing from the directory is reported as unknown and left for manual review.
+
+## A11. Attribution wording and evidence
+- **Ranking by mechanism.** Candidates are ranked by mechanism. A field marked "direct"
+  produces the observed flag itself, e.g. `http1MaxPendingRequests` → 503 UO. One marked
+  "contributing" only shapes it, e.g. `maxConnections` → queueing.
+- **Wording.** If only contributing fields explain the failure (F, G), the cause is worded
+  "correlated with", not "caused by" (errata #3).
+- **Metric evidence.** It includes the user-facing error series and any series labelled with
+  the candidate object, as well as the flag's counter. G's fixture has no pool counters
+  ("stats trimmed"), so its metric evidence is the error series plus the self-heal revert
+  counter on the object.
+- **Missing upstream span.** A missing upstream SERVER span is recorded as supporting "never
+  reached". Its competing explanations (sampling, broken propagation) and the checks made are
+  recorded with it. It is never treated as proof.

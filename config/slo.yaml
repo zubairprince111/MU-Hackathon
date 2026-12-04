@@ -24,3 +24,12 @@ burn_ladder:
 long_window_prior:
   assumption: clean
   error_rate: 0.0
+
+# When the Observe stage opens an incident (loading a fixture is NOT detecting one).
+# Excluded traffic is real user pain, so a failing canary or heavy shedding is an
+# anomaly even when the user-visible indicator is healthy.
+detection:
+  min_user_burn: 1.0          # user-visible burn in the observed window above this -> incident
+  canary_error_rate: 0.05     # canary traffic failing above this -> incident (confined to the canary)
+  shed_rate: 0.05             # share of edge requests shed by the limiter above this -> incident
+  pod_not_ready: true         # a pod in CrashLoopBackOff / fewer ready replicas than desired -> incident

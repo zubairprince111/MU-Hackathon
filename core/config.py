@@ -24,11 +24,20 @@ class SloSpec:
 
 
 @dataclass(frozen=True)
+class DetectionConfig:
+    min_user_burn: float = 1.0
+    canary_error_rate: float = 0.05
+    shed_rate: float = 0.05
+    pod_not_ready: bool = True
+
+
+@dataclass(frozen=True)
 class SloConfig:
     slos: tuple[SloSpec, ...]
     burn_ladder: tuple[BurnTier, ...]
     long_window_prior_error_rate: float = 0.0
     long_window_prior_assumption: str = "clean"
+    detection: DetectionConfig = field(default_factory=DetectionConfig)
 
     def for_service(self, service: str) -> SloSpec | None:
         return next((s for s in self.slos if s.service == service), None)
